@@ -1,5 +1,0 @@
-query_id,query,passages,reference_answer,expected_language,answerable,expected_units,max_words
-GEN001,स्थानांतरण नीति 2026-27 के तहत न्यूनतम सेवा अवधि क्या है?,"[""[1] परिपत्र क्र. 14/2026: अनुसूचित क्षेत्रों में शासकीय सेवकों की न्यूनतम सेवा अवधि 3 वर्ष होगी। [2] अन्य नियम...""]",स्थानांतरण नीति 2026-27 के अनुसार अनुसूचित क्षेत्रों में शासकीय सेवकों के लिए न्यूनतम सेवा अवधि 3 वर्ष निर्धारित की गई है [1]।,hi,true,"[""वर्ष""]",40
-GEN002,What is the penalty for late submission of property return?,[],I could not find this in the available documents.,en,false,"[]",30
-GEN003,Hello, how can you help me?,[],नमस्ते! मैं छत्तीसगढ़ शासन का दस्तावेज़ सहायक हूँ। आप मुझसे शासकीय परिपत्रों और नियमों के संबंध में प्रश्न पूछ सकते हैं।,hi,true,"[]",40
-

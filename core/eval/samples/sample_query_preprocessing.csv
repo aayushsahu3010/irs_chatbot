@@ -1,8 +1,0 @@
-query_id,query,true_language,true_intent,expected_expansion_terms
-QP001,अनुकंपा नियुक्ति के नियम क्या हैं?,hi,general,"[""अनुकंपा"", ""नियुक्ति"", ""नियम""]"
-QP002,vetan kab milega,hinglish,general,"[""वेतन""]"
-QP003,GAD ke published reports kaun se hain?,hinglish,catalogue,"[""सामान्य प्रशासन विभाग"", ""प्रतिवेदन""]"
-QP004,2026-27 में पूंजीगत व्यय कितना है?,hi,number,"[""पूंजीगत व्यय""]"
-QP005,Hello, good morning!,en,greeting,"[]"
-QP006,How many circulars were issued in 2024?,en,count,"[""परिपत्र""]"
-

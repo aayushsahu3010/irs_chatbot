@@ -8,7 +8,7 @@ Run the following commands from `CHiPS-RAG/rackroom_integration`.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r ..\disaster_requirements.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 

@@ -1,4 +1,0 @@
-query_id,query,hops_required,gold_chain_passage_ids,gold_final_answer,supersession_pairs,expected_current_rule_id
-MH001,Which compassionate appointment rules govern candidates whose parent died in 2024?,2,"[""anukampa_policy_2013.pdf#2"", ""amendment_circular_2023.pdf#1""]",वर्ष 2013 के मूल नियमों के स्थान पर संशोधन आदेश क्र. 44/2023 के नवीन प्रावधान लागू होंगे।,{"anukampa_policy_2013": "amendment_circular_2023"},amendment_circular_2023
-MH002,Is the 2019 DA rate still applicable in 2026?,2,"[""da_2019.pdf#1"", ""da_2025.pdf#1""]",नहीं। आदेश दिनांक 10.05.2025 द्वारा वर्ष 2019 की पुरानी दर को अधिक्रमित कर 50% निर्धारित किया गया है।,{"da_2019": "da_2025"},da_2025
-
