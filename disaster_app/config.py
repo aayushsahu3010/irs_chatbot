@@ -18,6 +18,10 @@ class Settings:
     emergency_text: str = ""
     development: bool = False
     conversation_days: int = 7
+    tokenizer_path: str = ""
+    qdrant_url: str = ""
+    qdrant_collection: str = "disaster_passages"
+    qdrant_key: str = field(default="", repr=False)
 
     @property
     def embedding_identity(self):
@@ -52,4 +56,8 @@ class Settings:
             emergency_text=env.get("DISASTER_REVIEWED_EMERGENCY_TEXT", ""),
             development=development,
             conversation_days=days,
+            tokenizer_path=env.get("DISASTER_TOKENIZER_PATH", ""),
+            qdrant_url=env.get("DISASTER_QDRANT_URL", ""),
+            qdrant_collection=env.get("DISASTER_QDRANT_COLLECTION", "disaster_passages"),
+            qdrant_key=env.get("DISASTER_QDRANT_KEY", ""),
         )

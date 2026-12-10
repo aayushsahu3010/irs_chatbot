@@ -20,7 +20,7 @@ async function refresh() {
     card.append(title, summary);
     const actions = document.createElement("div");
     actions.className = "bar";
-    const commands = {pending_review: ["approve", "reject"], approved: ["withdraw"], failed: ["retry"]};
+    const commands = {pending_review: ["approve", "reject"], approved: ["reindex", "withdraw"], failed: ["retry"]};
     for (const command of commands[row.state] || []) {
       const button = document.createElement("button");
       button.textContent = command;

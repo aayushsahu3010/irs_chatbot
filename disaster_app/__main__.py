@@ -22,13 +22,14 @@ def main():
     parser.add_argument("--hazard", choices=sorted(ALIASES))
     parser.add_argument("--authority")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--tokenizer")
     args = parser.parse_args()
     if args.command == "audit-corpus":
         from .corpus import inventory
 
         if not args.path or not args.path.is_dir() or not args.output:
             parser.error("audit-corpus requires an existing --path and a new --output file")
-        report = inventory(args.path, args.output)
+        report = inventory(args.path, args.output, tokenizer_path=args.tokenizer or "")
         print(f"Inventoried {len(report['files'])} files; prepared "
               f"{len(report['evaluation_candidates'])} questions for manual review.")
         return
@@ -78,6 +79,8 @@ def main():
                         time.sleep(2)
     finally:
         store.pool.close()
+        if store.vectors:
+            store.vectors.client.close()
 
 
 if __name__ == "__main__":

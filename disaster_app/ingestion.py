@@ -4,29 +4,18 @@ import io
 import re
 import subprocess
 from contextlib import closing
-from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from xml.etree import ElementTree
 
 from .language import normalize
+from .chunking import Block, ReviewRequired, chunks
+from .text_gate import assess_page, text_layer_quality
 
 FORMATS = {".pdf", ".docx", ".txt", ".xlsx", ".csv"}
 MAX_PAGES = 300
 MAX_ROWS = 10_000
-
-
-class ReviewRequired(ValueError):
-    pass
-
-
-@dataclass(frozen=True)
-class Block:
-    text: str
-    page: int | None = None
-    section: str | None = None
-    kind: str = "text"
 
 
 def validate(filename, content):
@@ -84,9 +73,10 @@ def pdf_blocks(content, command):
             with closing(pdf[index]) as page:
                 with closing(page.get_textpage()) as text_page:
                     text = text_page.get_text_bounded().strip()
-                if not readable(text):
+                if not readable(text) or not text_layer_quality(text, 1)[0]:
                     text = ocr_page(page, command).strip()
-                    if not readable(text):
+                    verdict = assess_page(text, repair=False)
+                    if not readable(text) or verdict.status != "ok":
                         raise ReviewRequired("unreliable_pdf_page")
                 yield Block(text, page=index + 1)
 
@@ -94,6 +84,8 @@ def pdf_blocks(content, command):
 def table_blocks(rows, section):
     rows = iter(rows)
     headers = next(rows, ())
+    columns = " | ".join(str(value) if value is not None and value != "" else f"Column {i + 1}"
+                         for i, value in enumerate(headers))
     for index, row in enumerate(rows, 2):
         if index > MAX_ROWS:
             raise ReviewRequired("table_row_limit")
@@ -103,7 +95,8 @@ def table_blocks(rows, section):
             for i, value in enumerate(row) if value is not None and value != ""
         ]
         if cells:
-            yield Block(f"Row {index} | " + " | ".join(cells), section=section, kind="table")
+            yield Block(f"Row {index} | " + " | ".join(cells), section=section, kind="table",
+                        table_context=f"Columns: {columns}" if columns else "")
 
 
 def docx_blocks(content):
@@ -155,22 +148,6 @@ def blocks(filename, content, ocr_command=""):
         for index, paragraph in enumerate(re.split(r"\n\s*\n", content.decode("utf-8-sig")), 1):
             if paragraph.strip():
                 yield Block(paragraph.strip(), section=f"Paragraph {index}")
-
-
-def chunks(source):
-    for block in source:
-        words = block.text.split()
-        if block.kind == "table":
-            if len(words) > 500:
-                raise ReviewRequired("oversized_table_row")
-            yield block
-        else:
-            for offset in range(0, len(words), 270):
-                text = " ".join(words[offset:offset + 300])
-                if text:
-                    yield Block(text, block.page, block.section)
-                if offset + 300 >= len(words):
-                    break
 
 
 def checksum(content):

@@ -4,13 +4,36 @@
 
 From the repository root, use the project interpreter or a separate virtual
 environment. Install `disaster_requirements.txt`. Copy `.env.disaster.example`
-to `.env.disaster` once, then configure an isolated **PostgreSQL with pgvector**
-database, the approved provider, and the admin token. Development may use a
+to `.env.disaster` once, then configure an isolated **PostgreSQL database**,
+a native Qdrant instance, the approved inference provider, and the admin token.
+Development may use a
 protected local HTTP tunnel or the previously verified HTTP test endpoint
 with synthetic/public material. Set `DISASTER_DEVELOPMENT=true` for local Flask.
 Use `127.0.0.1:5432/disaster_kb` for the local server unless PostgreSQL
-listens on a different port. Install pgvector for that server and have a
-database administrator enable the `vector` extension in the chatbot database.
+listens on a different port. Set `DISASTER_QDRANT_URL=http://127.0.0.1:6333`
+for a native instance listening on loopback. With this setting, the migrations
+use PostgreSQL for metadata and Qdrant for vectors. Setting an empty Qdrant URL
+selects the existing pgvector backend.
+
+Download the [BGE-M3 tokenizer](https://huggingface.co/BAAI/bge-m3/blob/main/tokenizer.json)
+and set `DISASTER_TOKENIZER_PATH` to the local JSON file. The tokenizer runs
+locally without loading the embedding model. The ingestion worker requires
+it outside development mode.
+
+Start the [native Qdrant executable](https://github.com/qdrant/qdrant/releases)
+in a separate terminal. Use a persistent private working directory and bind
+to loopback for a local setup. For example, after placing it at the path below:
+
+```powershell
+cd D:\chatbot\CHiPS-RAG\disaster-data\tools\qdrant
+$env:QDRANT__SERVICE__HOST = '127.0.0.1'
+.\qdrant.exe
+```
+
+Migrations create and validate a dedicated 1,024-dimensional cosine collection.
+When switching an existing knowledge base to Qdrant, reindex its approved versions
+from the admin dashboard. A failed reindex keeps the previous generation, which
+remains usable on its original backend.
 
 ```powershell
 python -m pip install -r disaster_requirements.txt
@@ -27,8 +50,8 @@ loopback only for an inference service on the same host or a protected tunnel.
 
 ## Linux native deployment
 
-Install the Python dependencies in a virtual environment. Configure a native
-PostgreSQL server with pgvector and a dedicated chatbot database. Set the
+Install the Python dependencies in a virtual environment. Configure native
+PostgreSQL with a dedicated chatbot database and a private Qdrant service. Set the
 provider URL to approved HTTPS and configure `DISASTER_STORAGE` as a private
 directory writable by the application user. Set `DISASTER_OCR_COMMAND=tesseract`
 if Tesseract and its language packs are installed.
@@ -59,9 +82,10 @@ Do not test restores against a running production database.
 
 ## Troubleshooting
 
-- Readiness 503 or database errors: check the isolated DSN and migration state.
+- Readiness 503: check the isolated DSN, migrations and Qdrant collection.
 - Provider 503: check the base URL, TLS, bearer key and model availability.
 - `ocr_unconfigured` or an unreliable page: configure and verify the OCR
   adapter or provide a reviewed replacement. Failed versions can be retried.
+- `tokenizer_unconfigured`: set `DISASTER_TOKENIZER_PATH` to the approved local tokenizer file.
 - No approved answers: run the worker and approve a successfully indexed
   version. Verify that the configured provider/model matches the index.

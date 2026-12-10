@@ -19,6 +19,7 @@ from .answers import answer
 from .config import Settings
 from .language import ALIASES, LANGUAGES
 from .storage import Store
+from .vector_store import VectorStoreError
 
 
 def create_app(settings=None, store=None, provider=None):
@@ -77,6 +78,7 @@ def create_app(settings=None, store=None, provider=None):
     @app.errorhandler(GatewayError)
     @app.errorhandler(DatabaseError)
     @app.errorhandler(PoolTimeout)
+    @app.errorhandler(VectorStoreError)
     def unavailable(_error):
         return {"status": "service_unavailable", "error": "A required service is unavailable. Try again later."}, 503
 
@@ -107,10 +109,13 @@ def create_app(settings=None, store=None, provider=None):
     def ready():
         with store.pool.connection() as conn:
             migration = conn.execute(
-                "SELECT 1 FROM disaster_schema_migrations WHERE version='002_operations'"
+                "SELECT 1 FROM disaster_schema_migrations WHERE version='003_vector_generations'"
             ).fetchone()
             if not migration:
                 return {"status": "migration_required"}, 503
+        vectors = getattr(store, "vectors", None)
+        if vectors and not vectors.check():
+            return {"status": "vector_collection_required"}, 503
         return {"status": "ok"}
 
     @app.get("/api/documents")

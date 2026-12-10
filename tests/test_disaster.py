@@ -50,8 +50,9 @@ class IngestionTests(unittest.TestCase):
                          "Flood response / block 2")
 
     def test_chunks_keep_page_and_validate_signature(self):
-        items = list(chunks([Block("word " * 600, page=7)]))
-        self.assertEqual([block.page for block in items], [7, 7, 7])
+        items = list(chunks([Block("word " * 600, page=7)], lambda text: len(text.split())))
+        self.assertEqual([block.page for block in items], [7, 7])
+        self.assertEqual(sum(len(block.text.split()) for block in items), 600)
         with self.assertRaises(ValueError):
             validate("forged.pdf", b"not a PDF")
 
@@ -77,7 +78,45 @@ class IngestionTests(unittest.TestCase):
             rows = list(blocks("rain.xlsx", output.getvalue()))
         workbook.close()
         self.assertEqual(rows, [Block("Row 2 | District: Test district | Rain (mm): 45",
-                                      section="Rainfall", kind="table")])
+                                      section="Rainfall", kind="table",
+                                      table_context="Columns: District | Rain (mm)")])
+
+    def test_chunking_groups_sections_and_repeats_table_header(self):
+        prose = [Block("First step.", section="Flood / block 1"),
+                 Block("Second step.", section="Flood / block 2"),
+                 Block("Another section.", section="Recovery / block 3")]
+        rows = [Block(f"Row {i}: 20 mm", page=2, section="Rainfall", kind="table",
+                      table_context="Station | Rain (mm)") for i in range(16)]
+        packed = list(chunks(prose + rows, lambda text: len(text.split())))
+        self.assertEqual(packed[0].section, "Flood / block 1–2")
+        self.assertIn("Second step.", packed[0].text)
+        self.assertEqual(packed[1].section, "Recovery / block 3")
+        self.assertEqual([item.text.splitlines()[0] for item in packed[2:]], ["Station | Rain (mm)"] * 2)
+        self.assertTrue(all(item.page == 2 for item in packed[2:]))
+
+
+class VectorIndexTests(unittest.TestCase):
+    def test_qdrant_uses_generation_filters_and_keeps_text_in_postgres(self):
+        import httpx
+        from disaster_app.vector_store import QdrantIndex
+
+        generation, point = uuid4(), uuid4()
+        captured = []
+
+        def handler(request):
+            body = json.loads(request.content)
+            captured.append(body)
+            if request.url.path.endswith("/query"):
+                return httpx.Response(200, json={"result": {"points": [{"id": str(point)}]}})
+            return httpx.Response(200, json={"result": {"status": "completed"}})
+
+        index = QdrantIndex("http://127.0.0.1:6333", "fixture", transport=httpx.MockTransport(handler))
+        with index.client:
+            index.upsert(generation, [(point, [0.1] * 1024)])
+            self.assertEqual(index.search([0.1] * 1024, [generation]), [str(point)])
+            self.assertEqual(index.search([0.1] * 1024, []), [])
+        self.assertEqual(captured[0]["points"][0]["payload"], {"generation": str(generation)})
+        self.assertEqual(captured[1]["filter"]["must"][0]["match"]["any"], [str(generation)])
 
 
 class AnswerTests(unittest.TestCase):

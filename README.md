@@ -1,7 +1,8 @@
 # Chhattisgarh Disaster Information Assistant
 
-The application uses Flask, PostgreSQL with pgvector, a separate ingestion worker,
-and RackRoom for embeddings and evidence selection.
+The application uses Flask, PostgreSQL for metadata and lexical search, Qdrant
+for vectors, a separate ingestion worker, and RackRoom for embeddings and
+evidence selection. The pgvector backend remains configurable.
 
 | Path | Purpose |
 |---|---|

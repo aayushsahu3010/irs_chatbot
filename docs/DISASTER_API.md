@@ -12,7 +12,7 @@
 | `GET/POST /api/admin/documents` | List all versions or upload multipart `file`, `authority`, `hazard`, optional `title`, dates and replacement `document_id`. POST queues a version. |
 | `GET /api/admin/documents/<version UUID>/review` | Review up to 100 indexed passages. |
 | `PATCH /api/admin/documents/<version UUID>` | Update title, hazard, authority and review notes before initial publication. |
-| `POST /api/admin/documents/<version UUID>/<action>` | `approve`, `reject`, `withdraw`, or `retry` when valid for the version state. |
+| `POST /api/admin/documents/<version UUID>/<action>` | `approve`, `reject`, `withdraw`, `retry`, or `reindex` when valid for the version state. |
 | `GET /api/admin/analytics`, `GET /api/admin/provider` | Aggregate metrics or model discovery. |
 
 Admin endpoints require `Authorization: Bearer <admin token>`. Provider

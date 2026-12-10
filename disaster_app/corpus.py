@@ -5,6 +5,7 @@ import json
 import re
 
 from .ingestion import FORMATS, blocks, chunks
+from .chunking import token_counter
 
 
 def discover(root):
@@ -26,9 +27,10 @@ def infer_hazard(filename):
     return None
 
 
-def inventory(root, output, max_upload=25 * 1024 * 1024):
+def inventory(root, output, max_upload=25 * 1024 * 1024, tokenizer_path=""):
     files = []
     cases = []
+    count = token_counter(tokenizer_path)
     for path in discover(root):
         relative = path.relative_to(root).as_posix()
         record = {"file": relative, "source_status": "unreviewed"}
@@ -39,7 +41,8 @@ def inventory(root, output, max_upload=25 * 1024 * 1024):
             if len(content) > max_upload:
                 record["error"] = "upload_limit"
                 continue
-            passages = list(chunks(blocks(path.name, content)))
+            extracted = list(blocks(path.name, content))
+            passages = list(chunks(extracted, count))
             if not passages:
                 record["error"] = "empty_extraction"
                 continue
@@ -48,9 +51,10 @@ def inventory(root, output, max_upload=25 * 1024 * 1024):
             continue
         hazard = infer_hazard(path.name)
         record.update(hazard=hazard, passages=len(passages),
-                      table_rows=sum(p.kind == "table" for p in passages))
+                      table_rows=sum(p.kind == "table" for p in extracted),
+                      table_chunks=sum(p.kind == "table" for p in passages))
         sections = {}
-        for passage in passages:
+        for passage in extracted:
             if passage.section:
                 heading = passage.section.split(" / block ", 1)[0]
                 if re.match(r"\d+\.\d+\s", heading):

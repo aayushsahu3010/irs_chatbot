@@ -1,5 +1,3 @@
-CREATE EXTENSION IF NOT EXISTS vector;
-
 CREATE TABLE IF NOT EXISTS documents (
     id uuid PRIMARY KEY,
     title text NOT NULL,
@@ -40,7 +38,6 @@ CREATE TABLE IF NOT EXISTS passages (
     search_text text NOT NULL,
     kind text NOT NULL CHECK (kind IN ('text','table')),
     embedding_model text NOT NULL,
-    embedding vector(1024) NOT NULL,
     lexical tsvector GENERATED ALWAYS AS (to_tsvector('simple', search_text)) STORED
 );
 CREATE INDEX IF NOT EXISTS passage_lexical ON passages USING gin (lexical);
