@@ -17,11 +17,21 @@ def main():
     load_dotenv(".env.disaster", override=False)
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["migrate", "worker", "serve", "ingest", "provider-check"])
+    parser.add_argument("command", choices=["migrate", "worker", "serve", "ingest", "provider-check", "audit-corpus"])
     parser.add_argument("--path", type=Path)
     parser.add_argument("--hazard", choices=sorted(ALIASES))
     parser.add_argument("--authority")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.command == "audit-corpus":
+        from .corpus import inventory
+
+        if not args.path or not args.path.is_dir() or not args.output:
+            parser.error("audit-corpus requires an existing --path and a new --output file")
+        report = inventory(args.path, args.output)
+        print(f"Inventoried {len(report['files'])} files; prepared "
+              f"{len(report['evaluation_candidates'])} questions for manual review.")
+        return
     settings = Settings.from_env()
     if args.command == "provider-check":
         with RackRoom(settings.gateway) as provider:
@@ -36,24 +46,31 @@ def main():
                 parser.error("Use the production WSGI server when development mode is off")
             create_app(settings, store).run(host="127.0.0.1", port=5050)
         elif args.command == "ingest":
-            from .ingestion import FORMATS
+            from .corpus import discover, infer_hazard
 
-            if not args.path or not args.path.is_dir() or not args.hazard or not args.authority:
-                parser.error("ingest requires an existing --path, --hazard and --authority")
-            for path in sorted(args.path.rglob("*")):
-                if path.is_file() and not path.is_symlink() and path.suffix.lower() in FORMATS:
-                    with path.open("rb") as stream:
-                        try:
-                            version = store.upload(path.name, stream.read(settings.max_upload + 1),
-                                                   path.stem, args.hazard, args.authority)
-                        except ValueError:
-                            logging.warning("Skipped invalid bulk upload")
-                            continue
-                    logging.info("Queued version %s", version)
+            if not args.path or not args.path.is_dir() or not args.authority:
+                parser.error("ingest requires an existing --path and --authority")
+            for path in discover(args.path):
+                hazard = args.hazard or infer_hazard(path.name)
+                if not hazard:
+                    logging.warning("Skipped a file with unknown hazard; select --hazard explicitly")
+                    continue
+                with path.open("rb") as stream:
+                    try:
+                        version = store.upload(path.name, stream.read(settings.max_upload + 1),
+                                               path.stem, hazard, args.authority)
+                    except ValueError:
+                        logging.warning("Skipped invalid bulk upload")
+                        continue
+                logging.info("Queued version %s", version)
         else:
             with RackRoom(settings.gateway) as provider:
+                next_maintenance = 0
                 while True:
-                    store.recover()
+                    if time.monotonic() >= next_maintenance:
+                        store.recover()
+                        store.retention()
+                        next_maintenance = time.monotonic() + 300
                     job = store.claim()
                     if job:
                         store.process(job, provider)

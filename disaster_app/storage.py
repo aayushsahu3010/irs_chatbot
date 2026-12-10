@@ -2,6 +2,7 @@ import json
 import re
 from pathlib import Path
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -21,7 +22,65 @@ class Store:
 
     def migrate(self):
         with self.pool.connection() as conn:
-            conn.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext('disaster-chatbot-migrations'))")
+            conn.execute("""CREATE TABLE IF NOT EXISTS disaster_schema_migrations (
+                            version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())""")
+            root = Path(__file__).parent
+            migrations = [("001_bootstrap", root / "schema.sql")]
+            migrations.extend((path.stem, path) for path in sorted((root / "migrations").glob("*.sql")))
+            for version, path in migrations:
+                if not conn.execute("SELECT 1 FROM disaster_schema_migrations WHERE version=%s",
+                                    (version,)).fetchone():
+                    conn.execute(path.read_text(encoding="utf-8"))
+                    conn.execute("INSERT INTO disaster_schema_migrations(version) VALUES (%s)", (version,))
+
+    def conversations(self, session_id):
+        with self.pool.connection() as conn:
+            return conn.execute(
+                """SELECT c.id,c.updated_at,(SELECT question FROM messages WHERE conversation_id=c.id
+                   ORDER BY id LIMIT 1) AS title FROM conversations c
+                   WHERE c.session_id=%s ORDER BY c.updated_at DESC LIMIT 50""", (session_id,)
+            ).fetchall()
+
+    def new_conversation(self, session_id):
+        identifier = uuid4()
+        with self.pool.connection() as conn:
+            conn.execute("INSERT INTO conversations(id,session_id) VALUES (%s,%s)", (identifier, session_id))
+        return identifier
+
+    def history(self, session_id, identifier):
+        with self.pool.connection() as conn:
+            if not conn.execute("SELECT 1 FROM conversations WHERE id=%s AND session_id=%s",
+                                (identifier, session_id)).fetchone():
+                return None
+            rows = conn.execute(
+                """SELECT m.question,m.response FROM messages m
+                   JOIN conversations c ON c.id=m.conversation_id WHERE c.id=%s AND c.session_id=%s
+                   ORDER BY m.id DESC LIMIT 30""", (identifier, session_id),
+            ).fetchall()
+        return rows[::-1]
+
+    def save_message(self, session_id, identifier, question, response):
+        with self.pool.connection() as conn:
+            updated = conn.execute(
+                "UPDATE conversations SET updated_at=now() WHERE id=%s AND session_id=%s RETURNING id",
+                (identifier, session_id),
+            ).fetchone()
+            if not updated:
+                return False
+            conn.execute("INSERT INTO messages(conversation_id,question,response) VALUES (%s,%s,%s::jsonb)",
+                         (identifier, question, json.dumps(response, default=str, ensure_ascii=False)))
+            return True
+
+    def delete_conversation(self, session_id, identifier):
+        with self.pool.connection() as conn:
+            return bool(conn.execute("DELETE FROM conversations WHERE id=%s AND session_id=%s RETURNING id",
+                                     (identifier, session_id)).fetchone())
+
+    def retention(self):
+        with self.pool.connection() as conn:
+            conn.execute("DELETE FROM conversations WHERE updated_at < now() - %s * interval '1 day'",
+                         (self.settings.conversation_days,))
 
     def upload(self, filename, content, title, hazard, authority, document_id=None,
                published_on=None, effective_on=None):
@@ -76,6 +135,9 @@ class Store:
     def process(self, job, provider):
         version = job["version_id"]
         try:
+            endpoint = urlsplit(self.settings.gateway.base_url)
+            if endpoint.scheme != "https" and endpoint.hostname not in {"localhost", "127.0.0.1", "::1"}:
+                raise ReviewRequired("protected_inference_required")
             raw = (self.settings.storage / str(version)).read_bytes()
             extracted = list(chunks(blocks(job["filename"], raw, self.settings.ocr_command)))
             if not extracted or len(extracted) > 10_000:
@@ -143,7 +205,8 @@ class Store:
                 conn.execute("""UPDATE document_versions SET state='superseded'
                                 WHERE document_id=%s AND state='approved'""", (owner["id"],))
                 target = "approved"
-            elif action == "withdraw" and state in {"approved", "pending_review"}:
+            elif (action == "withdraw" and state in {"approved", "pending_review"}
+                  or action == "reject" and state == "pending_review"):
                 target = "withdrawn"
             elif action == "retry" and state == "failed":
                 conn.execute("""UPDATE ingestion_jobs SET state='queued'
@@ -153,6 +216,26 @@ class Store:
                 return False
             conn.execute("UPDATE document_versions SET state=%s WHERE id=%s", (target, version))
             conn.execute("INSERT INTO audit_events(action,version_id) VALUES (%s,%s)", (action, version))
+            return True
+
+    def edit_metadata(self, version, title, hazard, authority, notes):
+        with self.pool.connection() as conn:
+            owner = conn.execute(
+                """SELECT d.id FROM documents d JOIN document_versions v ON d.id=v.document_id
+                   WHERE v.id=%s FOR UPDATE OF d""", (version,),
+            ).fetchone()
+            if not owner:
+                return False
+            existing = conn.execute(
+                """SELECT state FROM document_versions WHERE document_id=%s
+                   AND (id=%s OR state='approved') FOR UPDATE""", (owner["id"], version),
+            ).fetchall()
+            if len(existing) != 1 or existing[0]["state"] not in {"draft", "pending_review", "failed"}:
+                return False
+            conn.execute("UPDATE documents SET title=%s,hazard=%s,authority=%s WHERE id=%s",
+                         (title, hazard, authority, owner["id"]))
+            conn.execute("UPDATE document_versions SET review_notes=%s WHERE id=%s", (notes, version))
+            conn.execute("INSERT INTO audit_events(action,version_id) VALUES ('metadata_edit',%s)", (version,))
             return True
 
     def recover(self):
@@ -177,10 +260,13 @@ class Store:
                         AND (%s::uuid IS NULL OR d.id=%s)"""
             dense = conn.execute(select + " ORDER BY p.embedding <=> %s::vector, p.id LIMIT 20",
                                  (*args, json.dumps(vector))).fetchall()
+            terms = [token.strip(".,?!:;।()[]\"'") for token in query.split()]
+            terms = list(dict.fromkeys(term for term in terms if len(term) >= 2))[:12]
+            lexical_query = " OR ".join(f'"{term.replace(chr(34), "")}"' for term in terms)
             lexical = conn.execute(
                 select + """ AND p.lexical @@ websearch_to_tsquery('simple',%s)
                             ORDER BY ts_rank_cd(p.lexical,websearch_to_tsquery('simple',%s)) DESC,p.id LIMIT 20""",
-                (*args, query, query),
+                (*args, lexical_query, lexical_query),
             ).fetchall()
             exact = []
             identifiers = re.findall(r"(?<!\w)(?:[A-Za-z]+[-/]\d[\w/-]*|\d{2,}[-/]\d[\w/-]*)(?!\w)", query)[:8]
@@ -201,11 +287,12 @@ class Store:
 
     def catalog(self, admin=False):
         where = "" if admin else "WHERE v.state='approved' AND (v.effective_on IS NULL OR v.effective_on<=current_date)"
+        notes = ",v.review_notes" if admin else ""
         with self.pool.connection() as conn:
             return conn.execute(
                 """SELECT d.id AS document_id,d.title,d.hazard,d.authority,v.id,v.state,v.filename,
-                          v.language,j.state AS job_state,j.error_code
-                   FROM document_versions v JOIN documents d ON d.id=v.document_id
+                          v.language,j.state AS job_state,j.error_code"""
+                + notes + """ FROM document_versions v JOIN documents d ON d.id=v.document_id
                    LEFT JOIN ingestion_jobs j ON j.version_id=v.id """
                 + where + " ORDER BY v.created_at DESC LIMIT 500"
             ).fetchall()

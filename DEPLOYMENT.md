@@ -19,12 +19,16 @@ python -m disaster_app worker
 In another terminal run `python -m disaster_app serve`. Open
 `http://127.0.0.1:5050/` or `/admin`. An OCR command such as Tesseract needs
 Hindi and English language data. No OCR job is sent to RackRoom.
+The ingestion worker requires HTTPS or a loopback inference endpoint. Use
+loopback only for an inference service on the same host or a protected tunnel.
 
 ## Linux container bring-up
 
 Set `DISASTER_DATABASE_URL` to the isolated Compose database at host `db`,
 set the provider to approved HTTPS, and set `DISASTER_OCR_COMMAND=tesseract`
 and `DISASTER_STORAGE=/app/disaster-data` in the Compose environment.
+For an existing isolated deployment, run the migration service before upgrading
+the web application. Readiness requires the current migration.
 
 ```sh
 docker compose --env-file .env.disaster -f compose.disaster.yml config --quiet

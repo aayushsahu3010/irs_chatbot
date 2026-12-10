@@ -1,14 +1,16 @@
 import hmac
 import time
+import logging
+import unicodedata
+from datetime import timedelta
 from datetime import date
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 from zipfile import BadZipFile
 
-from flask import Flask, abort, jsonify, render_template, request, send_file
+from flask import Flask, abort, g, jsonify, render_template, request, send_file, session
 from psycopg import Error as DatabaseError
 from psycopg_pool import PoolTimeout
-from werkzeug.utils import secure_filename
 from werkzeug.exceptions import HTTPException
 
 from rackroom_integration.rackroom import GatewayError, RackRoom
@@ -24,7 +26,20 @@ def create_app(settings=None, store=None, provider=None):
     store = store or Store(settings)
     provider = provider or RackRoom(settings.gateway)
     app = Flask(__name__)
-    app.config["MAX_CONTENT_LENGTH"] = settings.max_upload + 65536
+    app.config.update(
+        MAX_CONTENT_LENGTH=settings.max_upload + 65536,
+        SECRET_KEY=hmac.digest(settings.admin_token.encode(), b"disaster-browser-session", "sha256"),
+        SESSION_COOKIE_NAME="disaster_session", SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=not getattr(settings, "development", False),
+        PERMANENT_SESSION_LIFETIME=timedelta(days=getattr(settings, "conversation_days", 7)),
+    )
+    logger = logging.getLogger(__name__)
+
+    def owner():
+        if "owner" not in session:
+            session["owner"] = str(uuid4())
+            session.permanent = True
+        return UUID(session["owner"])
 
     def admin():
         supplied = request.headers.get("Authorization", "").encode()
@@ -33,24 +48,37 @@ def create_app(settings=None, store=None, provider=None):
 
     @app.before_request
     def authorize_admin():
+        g.request_id = uuid4().hex
+        g.started = time.monotonic()
         if request.path.startswith("/api/admin/") and not admin():
             abort(401)
+        uses_session = request.path.startswith("/api/conversations") or request.path == "/api/chat"
+        if uses_session and request.method in {"POST", "DELETE"} and (
+            request.headers.get("Sec-Fetch-Site") == "cross-site"
+            or request.path.startswith("/api/conversations")
+            and request.headers.get("X-Disaster-Request") != "1"
+        ):
+            abort(403)
 
     @app.after_request
     def headers(response):
+        response.headers["X-Request-ID"] = g.request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
         response.headers["Cache-Control"] = "no-store"
+        logger.info("request_id=%s method=%s endpoint=%s status=%s latency_ms=%d",
+                    g.request_id, request.method, request.endpoint, response.status_code,
+                    (time.monotonic() - g.started) * 1000)
         return response
 
     @app.errorhandler(GatewayError)
     @app.errorhandler(DatabaseError)
     @app.errorhandler(PoolTimeout)
     def unavailable(_error):
-        return {"error": "A required service is unavailable. Try again later."}, 503
+        return {"status": "service_unavailable", "error": "A required service is unavailable. Try again later."}, 503
 
     @app.errorhandler(ValueError)
     @app.errorhandler(BadZipFile)
@@ -65,11 +93,11 @@ def create_app(settings=None, store=None, provider=None):
 
     @app.get("/")
     def index():
-        return render_template("index.html")
+        return render_template("index.html", hazards=ALIASES)
 
     @app.get("/admin")
     def dashboard():
-        return render_template("admin.html")
+        return render_template("admin.html", hazards=ALIASES)
 
     @app.get("/health/live")
     def live():
@@ -78,7 +106,11 @@ def create_app(settings=None, store=None, provider=None):
     @app.get("/health/ready")
     def ready():
         with store.pool.connection() as conn:
-            conn.execute("SELECT id FROM documents LIMIT 1")
+            migration = conn.execute(
+                "SELECT 1 FROM disaster_schema_migrations WHERE version='002_operations'"
+            ).fetchone()
+            if not migration:
+                return {"status": "migration_required"}, 503
         return {"status": "ok"}
 
     @app.get("/api/documents")
@@ -96,7 +128,9 @@ def create_app(settings=None, store=None, provider=None):
         hazard = request.form.get("hazard")
         if not file or not authority or len(authority) > 200 or hazard not in ALIASES:
             abort(400)
-        filename = secure_filename(file.filename or "")
+        filename = unicodedata.normalize("NFC", (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1])
+        if not 1 <= len(filename) <= 240 or any(unicodedata.category(char).startswith("C") for char in filename):
+            abort(400)
         title = request.form.get("title", "").strip() or Path(filename).stem
         if not title or len(title) > 250:
             abort(400)
@@ -115,6 +149,20 @@ def create_app(settings=None, store=None, provider=None):
             return {"error": "The document version cannot take that action."}, 409
         return {"status": "ok"}
 
+    @app.patch("/api/admin/documents/<uuid:version>")
+    def edit_metadata(version):
+        body = request.get_json()
+        if not isinstance(body, dict):
+            abort(400)
+        title, hazard, authority, notes = (body.get(key, "") for key in ("title", "hazard", "authority", "notes"))
+        if (not all(isinstance(item, str) for item in (title, hazard, authority, notes))
+                or not 1 <= len(title.strip()) <= 250 or hazard not in ALIASES
+                or not 1 <= len(authority.strip()) <= 200 or len(notes) > 1000):
+            abort(400)
+        if not store.edit_metadata(version, title.strip(), hazard, authority.strip(), notes.strip()):
+            return {"error": "Metadata can be edited before publication."}, 409
+        return {"status": "ok"}
+
     @app.get("/api/admin/documents/<uuid:version>/review")
     def review(version):
         return jsonify(store.review(version))
@@ -128,7 +176,12 @@ def create_app(settings=None, store=None, provider=None):
                    FROM query_metrics GROUP BY language,status"""
             ).fetchall()
             ratings = conn.execute("SELECT rating,count(*) AS count FROM feedback GROUP BY rating").fetchall()
-        return jsonify({"query_metrics": metrics, "feedback": ratings})
+            daily = conn.execute("""SELECT created_at::date AS day,hazard,count(*) AS queries
+                                    FROM query_metrics WHERE created_at>=now()-interval '30 days'
+                                    GROUP BY day,hazard ORDER BY day""").fetchall()
+            jobs = conn.execute("SELECT state,count(*) AS count FROM ingestion_jobs GROUP BY state").fetchall()
+            kb = conn.execute("SELECT state,count(*) AS count FROM document_versions GROUP BY state").fetchall()
+        return jsonify({"query_metrics": metrics, "daily": daily, "jobs": jobs, "knowledge_base": kb, "feedback": ratings})
 
     @app.get("/api/admin/provider")
     def check_provider():
@@ -145,6 +198,31 @@ def create_app(settings=None, store=None, provider=None):
         pdf = Path(row["filename"]).suffix.lower() == ".pdf"
         return send_file(path, download_name=row["filename"], as_attachment=not pdf,
                          mimetype="application/pdf" if pdf else "application/octet-stream")
+
+    @app.get("/api/conversations")
+    def conversations():
+        return jsonify(store.conversations(owner()))
+
+    @app.post("/api/conversations")
+    def new_conversation():
+        return {"id": str(store.new_conversation(owner()))}, 201
+
+    @app.get("/api/conversations/<uuid:identifier>")
+    def history(identifier):
+        rows = store.history(owner(), identifier)
+        if rows is None:
+            abort(404)
+        for row in rows:
+            if any(not store.source(UUID(source["version_id"])) for source in row["response"]["sources"]):
+                row["response"] = {"status": "source_unavailable", "answer": "An original source is no longer available.",
+                                   "language": row["response"]["language"], "sources": []}
+        return jsonify(rows)
+
+    @app.delete("/api/conversations/<uuid:identifier>")
+    def delete_conversation(identifier):
+        if not store.delete_conversation(owner(), identifier):
+            abort(404)
+        return "", 204
 
     @app.post("/api/chat")
     def chat():
@@ -163,10 +241,27 @@ def create_app(settings=None, store=None, provider=None):
                 or not isinstance(ids, list) or len(ids) > 3 or any(not isinstance(i, str) for i in ids)):
             abort(400)
         started = time.monotonic()
+        identifier = body.get("conversation_id")
+        if identifier is not None:
+            if not isinstance(identifier, str) or request.headers.get("X-Disaster-Request") != "1":
+                abort(400)
+            identifier = UUID(identifier)
+            saved = store.history(owner(), identifier)
+            if saved is None:
+                abort(404)
+            # User turns are context, never evidence. Keep an earlier topic for a short follow-up.
+            turns = [row["question"] for row in saved[-3:]]
+            if turns and turns[-1] == question.strip():
+                turns.pop()
+            previous = "\n".join(turns)[-1500:]
         out = answer(store, provider, question.strip(), mode, hazard, list(dict.fromkeys(map(UUID, ids))), previous)
+        if any(not store.source(UUID(source["version_id"])) for source in out["sources"]):
+            return {"status": "source_unavailable", "error": "A source changed. Please try again."}, 409
+        if identifier is not None and not store.save_message(owner(), identifier, question.strip(), out):
+            abort(404)
         with store.pool.connection() as conn:
-            conn.execute("INSERT INTO query_metrics(language,status,latency_ms) VALUES (%s,%s,%s)",
-                         (out["language"], out["status"], int((time.monotonic() - started) * 1000)))
+            conn.execute("INSERT INTO query_metrics(language,status,latency_ms,hazard) VALUES (%s,%s,%s,%s)",
+                         (out["language"], out["status"], int((time.monotonic() - started) * 1000), hazard))
         return jsonify(out)
 
     @app.post("/api/feedback")

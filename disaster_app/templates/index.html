@@ -12,10 +12,14 @@
   <p>Explore guidance from approved documents. This service does not dispatch emergency assistance.</p></div></header>
   <main class="wrap">
     <div class="bar"><h2>Ask a question</h2><button id="new" type="button">New conversation</button></div>
+    <div class="bar">
+      <label>Conversation history <select id="history"><option value="">New conversation</option></select></label>
+      <button id="delete" type="button" disabled>Delete conversation</button>
+    </div>
     <form id="chat">
       <div class="fields">
         <label>Language <select name="language"><option value="auto">Auto</option><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select></label>
-        <label>Hazard <select name="hazard"><option value="">All hazards</option><option>flood</option><option>drought</option><option>heat-wave</option><option>cold-wave</option><option>thunderstorm</option><option>lightning</option></select></label>
+        <label>Hazard <select name="hazard"><option value="">All hazards</option>{% for hazard in hazards %}<option value="{{ hazard }}">{{ hazard | replace('-', ' ') | title }}</option>{% endfor %}</select></label>
         <label>Documents to compare <select multiple id="documents" size="3"></select></label>
       </div>
       <div id="suggestions" class="bar">

@@ -3,7 +3,7 @@ const list = document.querySelector("#versions");
 const token = document.querySelector("#token");
 
 async function api(path, options = {}) {
-  const response = await fetch(path, {...options, headers: {Authorization: "Bearer " + token.value}});
+  const response = await fetch(path, {...options, headers: {...options.headers, Authorization: "Bearer " + token.value}});
   if (!response.ok) throw new Error("Request failed (" + response.status + ").");
   return response;
 }
@@ -20,7 +20,7 @@ async function refresh() {
     card.append(title, summary);
     const actions = document.createElement("div");
     actions.className = "bar";
-    const commands = {pending_review: ["approve", "withdraw"], approved: ["withdraw"], failed: ["retry"]};
+    const commands = {pending_review: ["approve", "reject"], approved: ["withdraw"], failed: ["retry"]};
     for (const command of commands[row.state] || []) {
       const button = document.createElement("button");
       button.textContent = command;
@@ -55,6 +55,38 @@ async function refresh() {
     });
     actions.append(review);
     card.append(actions);
+    if (["draft", "pending_review", "failed"].includes(row.state)) {
+      const metadata = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Edit metadata";
+      const editor = document.createElement("form");
+      for (const [name, value, caption] of [
+        ["title", row.title, "Title"], ["hazard", row.hazard, "Hazard code"],
+        ["authority", row.authority, "Authority"], ["notes", row.review_notes || "", "Review notes"],
+      ]) {
+        const label = document.createElement("label");
+        label.textContent = caption;
+        const input = document.createElement("input");
+        input.name = name;
+        input.value = value;
+        label.append(input);
+        editor.append(label);
+      }
+      const save = document.createElement("button");
+      save.textContent = "Save metadata";
+      editor.append(save);
+      editor.onsubmit = event => {
+        event.preventDefault();
+        run(async () => {
+          await api("/api/admin/documents/" + row.id, {method: "PATCH",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(Object.fromEntries(new FormData(editor)))});
+          await refresh();
+        });
+      };
+      metadata.append(summary, editor);
+      card.append(metadata);
+    }
     list.append(card);
   }
 }

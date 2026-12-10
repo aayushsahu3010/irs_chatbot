@@ -18,7 +18,7 @@
         <label>Files <input type="file" name="files" multiple accept=".pdf,.docx,.txt,.csv,.xlsx" required></label>
         <label>Title <input name="title" maxlength="250"></label>
         <label>Authority <input name="authority" required maxlength="200"></label>
-        <label>Hazard <select name="hazard"><option>flood</option><option>drought</option><option>heat-wave</option><option>cold-wave</option><option>thunderstorm</option><option>lightning</option></select></label>
+        <label>Hazard <select name="hazard">{% for hazard in hazards %}<option value="{{ hazard }}">{{ hazard | replace('-', ' ') | title }}</option>{% endfor %}</select></label>
         <label>Publication date <input type="date" name="published_on"></label>
         <label>Effective date <input type="date" name="effective_on"></label>
         <label>Replace document ID <input name="document_id"></label>

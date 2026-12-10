@@ -17,6 +17,7 @@ class Settings:
     ocr_command: str = ""
     emergency_text: str = ""
     development: bool = False
+    conversation_days: int = 7
 
     @property
     def embedding_identity(self):
@@ -40,6 +41,9 @@ class Settings:
         token = env["DISASTER_ADMIN_TOKEN"]
         if len(token) < 32:
             raise ValueError("DISASTER_ADMIN_TOKEN must contain at least 32 characters")
+        days = int(env.get("DISASTER_CONVERSATION_DAYS", "7"))
+        if not 1 <= days <= 90:
+            raise ValueError("DISASTER_CONVERSATION_DAYS must be between 1 and 90")
         return cls(
             dsn=env["DISASTER_DATABASE_URL"], admin_token=token, gateway=gateway,
             storage=Path(env.get("DISASTER_STORAGE", "disaster-data")).resolve(),
@@ -47,4 +51,5 @@ class Settings:
             ocr_command=env.get("DISASTER_OCR_COMMAND", ""),
             emergency_text=env.get("DISASTER_REVIEWED_EMERGENCY_TEXT", ""),
             development=development,
+            conversation_days=days,
         )

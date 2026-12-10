@@ -4,9 +4,10 @@
 
 Choose a language, optionally select a hazard or two documents to compare,
 and ask a question. Open numbered citations to inspect the source.
-The app currently returns approved excerpts in the original source language
-with localized framing. Conversations stay in the open browser page.
-Use **New conversation** to clear context. For immediate danger use the
+The app returns a checked localized summary when available, or approved
+excerpts with localized framing. Saved chats are scoped to the current browser
+session. Use **New conversation** to clear context or **Delete conversation**
+to remove a saved chat. For immediate danger use the
 department's approved emergency channels.
 
 ## Administrator guide
@@ -17,6 +18,14 @@ stage a directory recursively with:
 
 ```text
 python -m disaster_app ingest --path disaster-data/incoming --hazard flood --authority "Approved issuing authority"
+```
+
+For a mixed directory, omit `--hazard` to classify recognized filenames.
+The upload step queues drafts. A reviewer's approval is still required.
+To prepare a local inventory and review questions without inference:
+
+```text
+python -m disaster_app audit-corpus --path disaster-data/incoming --output disaster-data/evaluation/review-candidates.json
 ```
 
 Run the worker, refresh the dashboard, inspect indexed passages against

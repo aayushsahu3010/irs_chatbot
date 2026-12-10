@@ -7,9 +7,9 @@ from unittest.mock import patch
 from uuid import uuid4
 from zipfile import ZipFile
 
-from disaster_app.answers import answer, fuse, validate_selection
+from disaster_app.answers import answer, fuse, synthesize, validate_selection
 from disaster_app.ingestion import Block, blocks, chunks, validate
-from disaster_app.language import language, normalize, variants
+from disaster_app.language import language, normalize, resolve_followup, variants
 
 
 class LanguageTests(unittest.TestCase):
@@ -19,6 +19,14 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual(language("baadh", "en"), "en")
         self.assertIn("flood", variants("baadh in २०२५")[1])
         self.assertEqual(normalize("  आदेश  १२३ "), "आदेश 123")
+
+    def test_followup_switch_and_new_topic(self):
+        self.assertEqual(resolve_followup("Give the answer in Hindi.", "What is a flood?", "auto"),
+                         ("What is a flood?", "hi"))
+        self.assertEqual(resolve_followup("What is a drought?", "What is a flood?", "auto"),
+                         ("What is a drought?", "en"))
+        self.assertIn("lightning", variants("Bijli girne par kya kare?")[1])
+        self.assertEqual(variants("bijli bill"), ["bijli bill"])
 
 
 class IngestionTests(unittest.TestCase):
@@ -105,6 +113,21 @@ class AnswerTests(unittest.TestCase):
         self.provider.embed.assert_not_called()
         self.provider.chat.assert_not_called()
 
+    def test_localized_summary_needs_review_and_cannot_add_figures(self):
+        sources = [{"number": 1, "excerpt": "The training exercise was held in Raipur."}]
+        self.provider.chat.side_effect = [
+            json.dumps({"answer": "Training exercise Raipur mein hui thi. [1]"}),
+            json.dumps({"supported": True}),
+        ]
+        self.assertIn("mein", synthesize(self.provider, "Kahan hui?", "hinglish", sources))
+        self.provider.chat.side_effect = [json.dumps({"answer": "100 people attended. [1]"})]
+        self.assertIsNone(synthesize(self.provider, "Who attended?", "en", sources))
+        self.provider.chat.side_effect = [
+            json.dumps({"answer": "The exercise was held in Bilaspur. [1]"}),
+            json.dumps({"supported": False}),
+        ]
+        self.assertIsNone(synthesize(self.provider, "Where?", "en", sources))
+
 
 class WebTests(unittest.TestCase):
     def test_route_authorization_and_errors(self):
@@ -116,6 +139,39 @@ class WebTests(unittest.TestCase):
         self.assertEqual(client.get("/api/admin/documents").status_code, 401)
         self.assertEqual(client.post("/api/chat", json={"question": "", "language": "en"}).status_code, 400)
         self.assertEqual(client.post("/api/feedback", json={"rating": True}).status_code, 400)
+
+    def test_conversations_are_session_scoped_and_reject_cross_site_writes(self):
+        from disaster_app.web import create_app
+
+        store = Mock()
+        owners = {}
+        identifier = uuid4()
+        store.new_conversation.side_effect = lambda owner: owners.setdefault(owner, identifier)
+        store.history.side_effect = lambda owner, key: [] if owners.get(owner) == key else None
+        app = create_app(SimpleNamespace(admin_token="example-test-only", max_upload=65536,
+                                        development=True), store, Mock())
+        one, two = app.test_client(), app.test_client()
+        self.assertEqual(one.post("/api/conversations").status_code, 403)
+        headers = {"X-Disaster-Request": "1"}
+        self.assertEqual(one.post("/api/conversations", headers=headers).status_code, 201)
+        self.assertEqual(one.get(f"/api/conversations/{identifier}").status_code, 200)
+        self.assertEqual(two.get(f"/api/conversations/{identifier}").status_code, 404)
+        self.assertEqual(one.delete(f"/api/conversations/{identifier}", headers={
+            **headers, "Sec-Fetch-Site": "cross-site",
+        }).status_code, 403)
+
+    def test_provider_failure_is_a_service_error(self):
+        from disaster_app.web import create_app
+        from rackroom_integration.rackroom import GatewayError
+
+        settings = SimpleNamespace(admin_token="example-test-only", max_upload=65536)
+        provider = Mock()
+        provider.embed.side_effect = GatewayError("private diagnostic")
+        client = create_app(settings, Mock(), provider).test_client()
+        result = client.post("/api/chat", json={"question": "What is a flood?"})
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(result.json["status"], "service_unavailable")
+        self.assertNotIn("private diagnostic", result.get_data(as_text=True))
 
 
 if __name__ == "__main__":

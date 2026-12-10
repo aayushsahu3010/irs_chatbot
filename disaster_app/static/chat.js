@@ -4,8 +4,30 @@ const status = document.querySelector("#status");
 const conversation = document.querySelector("#conversation");
 const regenerate = document.querySelector("#regenerate");
 const documentList = document.querySelector("#documents");
+const historyList = document.querySelector("#history");
+const deleteButton = document.querySelector("#delete");
+const requestHeaders = {"Content-Type": "application/json", "X-Disaster-Request": "1"};
 let lastRequest;
-let previous = "";
+let conversationId = "";
+
+async function updateHistory() {
+  const response = await fetch("/api/conversations");
+  if (!response.ok) return;
+  const rows = await response.json();
+  historyList.replaceChildren(new Option("New conversation", ""));
+  for (const row of rows) {
+    historyList.add(new Option(row.title || "Untitled conversation", row.id));
+  }
+  historyList.value = conversationId;
+  deleteButton.disabled = !conversationId;
+}
+
+async function ensureConversation() {
+  if (conversationId) return;
+  const response = await fetch("/api/conversations", {method: "POST", headers: requestHeaders});
+  if (!response.ok) throw new Error("Could not start a conversation.");
+  conversationId = (await response.json()).id;
+}
 
 async function ask(payload) {
   lastRequest = payload;
@@ -13,13 +35,31 @@ async function ask(payload) {
   document.querySelector("#send").disabled = true;
   regenerate.disabled = true;
   document.querySelector("#new").disabled = true;
+  historyList.disabled = true;
+  deleteButton.disabled = true;
   try {
-    const response = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+    await ensureConversation();
+    const response = await fetch("/api/chat", {method: "POST", headers: requestHeaders,
+      body: JSON.stringify({...payload, conversation_id: conversationId})});
     if (!response.ok) throw new Error("Answer service is unavailable or the request is invalid.");
-    const result = await response.json();
+    render(payload.question, await response.json());
+    status.textContent = "";
+    await updateHistory().catch(() => {});
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    document.querySelector("#send").disabled = false;
+    regenerate.disabled = false;
+    document.querySelector("#new").disabled = false;
+    historyList.disabled = false;
+    deleteButton.disabled = !conversationId;
+  }
+}
+
+function render(asked, result) {
     const card = document.createElement("article");
     const title = document.createElement("h3");
-    title.textContent = payload.question;
+    title.textContent = asked;
     const text = document.createElement("p");
     text.className = "message";
     text.lang = result.language === "hi" ? "hi" : result.language === "hinglish" ? "hi-Latn" : "en";
@@ -32,6 +72,15 @@ async function ask(payload) {
       const line = document.createElement("p");
       line.append(link);
       card.append(line);
+      if (source.excerpt) {
+        const details = document.createElement("details");
+        const label = document.createElement("summary");
+        label.textContent = "Supporting excerpt";
+        const quote = document.createElement("blockquote");
+        quote.textContent = source.excerpt;
+        details.append(label, quote);
+        card.append(details);
+      }
     }
     const actions = document.createElement("div");
     actions.className = "bar";
@@ -49,15 +98,6 @@ async function ask(payload) {
     }
     card.append(actions);
     conversation.prepend(card);
-    previous = payload.question;
-    status.textContent = "";
-  } catch (error) {
-    status.textContent = error.message;
-  } finally {
-    document.querySelector("#send").disabled = false;
-    regenerate.disabled = false;
-    document.querySelector("#new").disabled = false;
-  }
 }
 
 async function rate(rating) {
@@ -70,19 +110,56 @@ form.onsubmit = event => {
   const fields = new FormData(form);
   const ids = Array.from(documentList.selectedOptions, option => option.value);
   if (ids.length > 3) { status.textContent = "Select up to three documents."; return; }
-  ask({question: question.value, previous_question: previous, language: fields.get("language"),
+  ask({question: question.value, language: fields.get("language"),
        hazard: fields.get("hazard") || null, document_ids: ids});
 };
 regenerate.onclick = () => { if (lastRequest) ask(lastRequest); };
 document.querySelector("#new").onclick = () => {
   lastRequest = undefined;
-  previous = "";
+  conversationId = "";
+  historyList.value = "";
+  deleteButton.disabled = true;
   conversation.replaceChildren();
   form.reset();
   status.textContent = "";
   regenerate.disabled = true;
   question.focus();
 };
+historyList.onchange = async () => {
+  const id = historyList.value;
+  if (!id) { document.querySelector("#new").click(); return; }
+  historyList.disabled = true;
+  deleteButton.disabled = true;
+  document.querySelector("#send").disabled = true;
+  document.querySelector("#new").disabled = true;
+  try {
+    const response = await fetch("/api/conversations/" + id);
+    if (!response.ok) throw new Error("Conversation could not be loaded.");
+    const rows = await response.json();
+    conversationId = id;
+    conversation.replaceChildren();
+    lastRequest = undefined;
+    regenerate.disabled = true;
+    for (const row of rows) render(row.question, row.response);
+    status.textContent = "";
+  } catch (error) {
+    historyList.value = conversationId;
+    status.textContent = error.message;
+  } finally {
+    historyList.disabled = false;
+    deleteButton.disabled = !conversationId;
+    document.querySelector("#send").disabled = false;
+    document.querySelector("#new").disabled = false;
+  }
+};
+deleteButton.onclick = async () => {
+  if (!conversationId || !window.confirm("Delete this conversation?")) return;
+  const response = await fetch("/api/conversations/" + conversationId, {method: "DELETE", headers: requestHeaders});
+  if (!response.ok) { status.textContent = "Conversation could not be deleted."; return; }
+  document.querySelector("#new").click();
+  await updateHistory().catch(() => {});
+};
+updateHistory().catch(() => {});
 for (const button of document.querySelectorAll("[data-question]")) {
   button.onclick = () => { question.value = button.dataset.question; question.focus(); };
 }

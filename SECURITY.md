@@ -23,4 +23,7 @@
 - Use separate least-privilege roles for database migrations and runtime
   access. The Compose bootstrap database account is for isolated bring-up.
 - Metrics omit question text, documents, credentials and conversation history.
-  Configure production retention for metrics, uploads, backups and audit logs.
+  Conversations are separately stored under a signed, HTTP-only browser
+  cookie and expire according to `DISASTER_CONVERSATION_DAYS` when the worker
+  runs. Configure separate production retention for metrics, uploads, backups
+  and audit logs.
