@@ -13,8 +13,8 @@ rechecks, admin review, and the uploaded corpus.
   follow-up language changes, document parsing and mock OCR dispatch, numeric
   summary rejection, citation scope, session isolation, and sanitized provider
   failure responses.
-- Both browser scripts passed Node's syntax check. Compose configuration passed
-  validation. The Docker engine was unavailable and WSL could not start.
+- Both browser scripts passed Node's syntax check. Native database verification
+  still requires pgvector and the chatbot database credential.
 - All 11 uploaded files parsed locally, yielding 3,159 passages, including
   713 table rows. Both snakebite PDFs had usable text layers in this check.
   The inventory generated 162 source-anchored candidates for manual review,

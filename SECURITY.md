@@ -21,7 +21,7 @@
   service only after the department approves policy text, intent coverage and
   a current-alert source contract. No emergency numbers are built in.
 - Use separate least-privilege roles for database migrations and runtime
-  access. The Compose bootstrap database account is for isolated bring-up.
+  access. Give the application a dedicated credential for the chatbot database.
 - Metrics omit question text, documents, credentials and conversation history.
   Conversations are separately stored under a signed, HTTP-only browser
   cookie and expire according to `DISASTER_CONVERSATION_DAYS` when the worker
