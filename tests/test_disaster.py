@@ -119,6 +119,17 @@ class VectorIndexTests(unittest.TestCase):
         self.assertEqual(captured[1]["filter"]["must"][0]["match"]["any"], [str(generation)])
 
 
+class LocalStartupTests(unittest.TestCase):
+    def test_cannot_migrate_remote_or_irs_database(self):
+        from disaster_app.local_start import start_local
+
+        for dsn in ("postgresql://localhost/irs", "postgresql://db.example/disaster_kb"):
+            with patch("disaster_app.local_start.connect") as connect:
+                with self.assertRaisesRegex(SystemExit, "local disaster_kb"):
+                    start_local(SimpleNamespace(development=True, dsn=dsn))
+                connect.assert_not_called()
+
+
 class AnswerTests(unittest.TestCase):
     def setUp(self):
         self.doc = uuid4()

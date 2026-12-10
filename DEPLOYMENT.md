@@ -20,29 +20,25 @@ and set `DISASTER_TOKENIZER_PATH` to the local JSON file. The tokenizer runs
 locally without loading the embedding model. The ingestion worker requires
 it outside development mode.
 
-Start the [native Qdrant executable](https://github.com/qdrant/qdrant/releases)
-in a separate terminal. Use a persistent private working directory and bind
-to loopback for a local setup. For example, after placing it at the path below:
+Place the [native Qdrant executable](https://github.com/qdrant/qdrant/releases)
+at `disaster-data/tools/qdrant/qdrant.exe` or set
+`DISASTER_QDRANT_EXECUTABLE` to its path. A local Qdrant process started by
+the launcher uses `disaster-data/qdrant` for its persistent storage.
 
 ```powershell
-cd D:\chatbot\CHiPS-RAG\disaster-data\tools\qdrant
-$env:QDRANT__SERVICE__HOST = '127.0.0.1'
-.\qdrant.exe
+cd D:\chatbot\CHiPS-RAG
+..\.conda\envs\irs_chat\python.exe -m disaster_app start
 ```
 
+The launcher checks the dedicated database login, starts local Qdrant if
+needed, applies migrations, and starts Flask and the ingestion worker.
+Press Ctrl+C in the launcher terminal to stop the processes it started.
 Migrations create and validate a dedicated 1,024-dimensional cosine collection.
 When switching an existing knowledge base to Qdrant, reindex its approved versions
 from the admin dashboard. A failed reindex keeps the previous generation, which
 remains usable on its original backend.
 
-```powershell
-python -m pip install -r disaster_requirements.txt
-python -m disaster_app migrate
-python -m disaster_app provider-check
-python -m disaster_app worker
-```
-
-In another terminal run `python -m disaster_app serve`. Open
+Open
 `http://127.0.0.1:5050/` or `/admin`. An OCR command such as Tesseract needs
 Hindi and English language data. No OCR job is sent to RackRoom.
 The ingestion worker requires HTTPS or a loopback inference endpoint. Use

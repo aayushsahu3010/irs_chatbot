@@ -17,7 +17,7 @@ def main():
     load_dotenv(".env.disaster", override=False)
     logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["migrate", "worker", "serve", "ingest", "provider-check", "audit-corpus"])
+    parser.add_argument("command", choices=["start", "migrate", "worker", "serve", "ingest", "provider-check", "audit-corpus"])
     parser.add_argument("--path", type=Path)
     parser.add_argument("--hazard", choices=sorted(ALIASES))
     parser.add_argument("--authority")
@@ -33,7 +33,15 @@ def main():
         print(f"Inventoried {len(report['files'])} files; prepared "
               f"{len(report['evaluation_candidates'])} questions for manual review.")
         return
-    settings = Settings.from_env()
+    try:
+        settings = Settings.from_env()
+    except (ValueError, KeyError):
+        parser.error("Check the chatbot settings in .env.disaster.")
+    if args.command == "start":
+        from .local_start import start_local
+
+        start_local(settings)
+        return
     if args.command == "provider-check":
         with RackRoom(settings.gateway) as provider:
             print("Available model IDs:", ", ".join(provider.models()))
