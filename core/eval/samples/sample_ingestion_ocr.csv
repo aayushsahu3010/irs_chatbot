@@ -1,0 +1,5 @@
+doc_id,page_no,file_path,ground_truth_text,language,has_table,gate_label,gold_numbers,gold_chunk_boundaries
+doc_gad_01,1,data/chips/raw/order_transfer.pdf,# स्थानांतरण नीति 2026-27\nराज्य शासन एतद्द्वारा स्थानांतरण नीति लागू करता है।,hi,false,good,"[""2026-27""]","[""# स्थानांतरण नीति""]"
+doc_fin_02,3,data/fg/raw/budget_summary.pdf,"| मद | बजट अनुमान 2025-26 |\n| राजस्व | 1,450 करोड़ |",hi,true,good,"[""1450""]","[""| मद |""]"
+doc_corrupt_03,1,data/fg2/raw/corrupt_scan.pdf,"~#*| { } ^^^ ::: BUSOPAR BUSOPAR",en,false,bad,"[]","[]"
+

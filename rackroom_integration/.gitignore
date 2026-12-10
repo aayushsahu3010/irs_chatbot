@@ -1,0 +1,5 @@
+/.env
+/.venv/
+/.conda/
+__pycache__/
+*.pyc

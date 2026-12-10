@@ -1,0 +1,163 @@
+# Source registry — WHAT gets scraped.
+#
+# SCOPED TO THREE SITES (one per RAG pipeline), by decision 2026-08-05:
+#
+#   source id     site                        pipeline   department_id
+#   ------------  --------------------------  ---------  -------------
+#   chips         https://www.chips.gov.in/en  chips      chips
+#   finance_cg    https://finance.cg.gov.in/   fg         finance
+#   gad           https://gad.cg.gov.in/       fg2        gad
+#
+# ┌── IMPORTANT: ONE CORPUS PER PIPELINE ────────────────────────────────────┐
+# │ core/scrape_import.py imports EVERYTHING in a corpus into the pipeline   │
+# │ named by $PIPELINE — it does NOT filter by department_id. So each site   │
+# │ must be crawled into its OWN corpus directory, or fg2 would end up with  │
+# │ CHiPS and Finance pages:                                                 │
+# │                                                                          │
+# │   CG_CORPUS=~/CHiPS-RAG/data/scrapped_data/chips  python run.py --source chips      │
+# │   CG_CORPUS=~/CHiPS-RAG/data/scrapped_data/fg     python run.py --source finance_cg │
+# │   CG_CORPUS=~/CHiPS-RAG/data/scrapped_data/fg2    python run.py --source gad        │
+# │                                                                          │
+# │ `run.py --all` would put all three in whatever single CG_CORPUS is set — │
+# │ correct ONLY if you then import that corpus into one pipeline. Prefer    │
+# │ --source with a per-pipeline CG_CORPUS.                                  │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# The previous full registry (49 departments, RTI gateways, commissions) is not
+# lost — recover it any time with:
+#     git show 1e8fe43:Scraper/sources.yaml > sources.all.yaml
+#
+# Debugging a crawl (EVERY URL is recorded — fetched or not, always with a reason):
+#     python run.py --verify                    # are the seeds reachable at all?
+#     python inspect_corpus.py summary          # per-source outcome counts
+#     python inspect_corpus.py why <url-part>   # why is THIS document not here?
+#     python inspect_corpus.py gaps             # every URL seen but not stored
+#     python inspect_corpus.py failures         # every failed URL + why
+#     python inspect_corpus.py coverage         # JS-only pages, unwalked pagers
+#     python run.py --retry-failed              # re-fetch only what failed
+#     python run.py --retry-gaps                # re-fetch everything not stored
+#
+# GOTCHAS (see README): CG sites often refuse foreign IPs (run from the SDC VM);
+# TLS is frequently broken (the fetcher tolerates it and falls back to http);
+# GAD circulars/gazettes are largely SCANNED PDFs -> they need OCR
+# (core/ocr_scanned.py) before their text is usable.
+
+defaults:
+  # ── NO CRAWL LIMITS. ──────────────────────────────────────────────────────
+  # 0 means unlimited, and unlimited is the point: a crawl ends when the frontier
+  # is empty, not when a budget runs out. The previous caps (max_pages 2500 / 2000)
+  # are exactly why the Finance corpus held precisely 2500 rows and GAD precisely
+  # 2000, with no record of what was cut — documents were missing and nothing said
+  # why. Set --max-pages / --max-depth on the command line for a cheap trial crawl;
+  # anything a budget stops is then recorded as `deferred`, never dropped.
+  max_depth: 0
+  max_pages: 0
+  delay_seconds: 1.5
+  timeout_seconds: 60
+  attempts: 4
+
+# Per-source keys beyond the obvious ones (all optional, defaults shown):
+#   follow_offsite_documents: true   fetch PDFs/office docs that live on another
+#                                    host (a department's own document is content
+#                                    wherever it is hosted). Off-domain HTML is
+#                                    never followed, only recorded.
+#   use_sitemaps: true               seed from robots.txt Sitemap: + /sitemap.xml,
+#                                    which finds pages nothing links to.
+#   walk_pagers: true                replay ASP.NET GridView pagination postbacks.
+#   walk_filters: true               replay AutoPostBack filter dropdowns (year /
+#                                    category), each of which has its own pager.
+#   deny_default: true               apply the built-in crawler-trap deny list.
+#                                    Documents ALWAYS bypass deny patterns.
+#   allow_patterns: []               regexes that override every deny/trap rule —
+#                                    the escape hatch when real content lives
+#                                    behind a URL shape the defaults distrust.
+#   deny_patterns: []                extra regexes to skip (recorded, not silent).
+
+sources:
+  # ── CHiPS / Electronics & IT Department  ->  pipeline: chips ──────────────
+  # allow_domains uses suffix matching, so `chips.gov.in` also covers
+  # `www.chips.gov.in`. Both language roots are seeded.
+  #
+  # THIS SITE IS AN AJAX SHELL. Its pages are chrome only — 51KB of HTML for ~975
+  # characters of text (flagged `ajax_shell` by inspect_corpus.py coverage). Every
+  # notice, tender, event and project arrives from `/{lang}/ajax/*` endpoints that
+  # the crawler now harvests out of the inline JS. That is why the 2026-08-16 crawl
+  # found only 49 URLs: the site was never JS-*rendered*, it was JS-*loaded*, and
+  # nothing followed the endpoints.
+  #
+  # Attachments are the second half of the problem. The JSON gives a bare storage
+  # path (`Tenders/2026-08-03/file_….pdf`) that resolves against nothing; the
+  # site's JS renders `href="/file-download/${btoa(file)}"`, i.e. the path
+  # base64-encoded. json_attachment_url below declares that shape so those PDFs
+  # become reachable — verified live against a 695KB tender PDF.
+  - id: chips
+    name: CHiPS / Electronics & IT Department
+    department_id: chips
+    type: crawl
+    verified: true
+    enabled: true
+    seeds:
+      - https://www.chips.gov.in/en
+      - https://www.chips.gov.in/hi
+      # The category ARCHIVES. The listing pages build these endpoints in JS as
+      #   `/${locale}/ajax/grouped-notifications/${type}`
+      # from window.location.pathname — a template literal no crawler can resolve
+      # statically, so they are declared here. Without them the crawl only sees the
+      # homepage "latest 10" widget: tenders alone has 21 and notice_board 29.
+      # per_page is set high and JSON pagination is followed automatically.
+      - https://www.chips.gov.in/en/ajax/grouped-notifications/tenders?per_page=200
+      - https://www.chips.gov.in/en/ajax/grouped-notifications/notice_board?per_page=200
+      - https://www.chips.gov.in/en/ajax/grouped-notifications/recruitments?per_page=200
+      - https://www.chips.gov.in/en/ajax/grouped-notifications/events?per_page=200
+      - https://www.chips.gov.in/en/ajax/grouped-notifications/latest-notifications?per_page=200
+      - https://www.chips.gov.in/hi/ajax/grouped-notifications/tenders?per_page=200
+      - https://www.chips.gov.in/hi/ajax/grouped-notifications/notice_board?per_page=200
+      - https://www.chips.gov.in/hi/ajax/grouped-notifications/recruitments?per_page=200
+      - https://www.chips.gov.in/hi/ajax/grouped-notifications/events?per_page=200
+      - https://www.chips.gov.in/hi/ajax/grouped-notifications/latest-notifications?per_page=200
+    allow_domains: [chips.gov.in]
+    json_attachment_url: "https://www.chips.gov.in/file-download/{base64}"
+
+  # Same SITE as above, but its backing JSON API — structured, bilingual, and
+  # immune to HTML redesigns. Disabled to honour "only the three sites"; flip to
+  # `enabled: true` for much cleaner CHiPS project records (and it is the right
+  # answer if the HTML crawl reports js_rendered pages).
+  - id: chips_projects_api
+    name: CHiPS projects (backing JSON API — same site, structured)
+    department_id: chips
+    type: api
+    verified: true
+    enabled: false
+    url: https://chips.gov.in/en/ajax/projects
+    paging: {limit: 50, data_key: data, more_key: has_more}
+    fields: {title: project_title_en, title_hi: project_title_hi, body: description_en, body_hi: description_hi, slug: slug}
+    doc_url_template: "https://chips.gov.in/en/projects/{slug}"
+
+  # ── Finance Department  ->  pipeline: fg ──────────────────────────────────
+  # Budget documents / demand-for-grants: large PDFs (the Economic Survey has
+  # been seen at 386 MB — the fetcher's document cap exists for exactly this).
+  # This is the site whose corpus was silently truncated at 2500 rows.
+  - id: finance_cg
+    name: Finance Department (budget, demand-for-grants, circulars)
+    department_id: finance
+    type: crawl
+    verified: true
+    enabled: true
+    seeds: [https://finance.cg.gov.in/]
+    allow_domains: [finance.cg.gov.in]
+
+  # ── General Administration Department  ->  pipeline: fg2 ──────────────────
+  # Mostly RTI circulars and gazette notifications published as PDFs — many are
+  # scans, and many more embed broken fonts whose text layer decodes to mojibake.
+  # The scraper stores them raw and never opens them; run core/ocr_scanned.py
+  # after the crawl to produce their text (use --gate-report to preview the cost).
+  # The circular archive is an ASP.NET GridView behind a year dropdown: both the
+  # pager and the dropdown are replayed, which is where most of its PDFs live.
+  - id: gad
+    name: General Administration Department (RTI circulars, gazettes — many scanned PDFs)
+    department_id: gad
+    type: crawl
+    verified: true
+    enabled: true
+    seeds: [https://gad.cg.gov.in/]
+    allow_domains: [gad.cg.gov.in]

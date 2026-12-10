@@ -1,0 +1,71 @@
+# ─── Python ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv*/
+
+# ─── Node ─────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+dist/
+build/
+
+# ─── Secrets (keep the .env.example templates) ────────────
+.env
+*.env
+!*.env.example
+!.env.example
+
+# ─── Per-pipeline data & vector stores (regenerated) ──────
+/data/
+selection/data/
+
+# ─── Runtime logs / PM2 ───────────────────────────────────
+*.log
+logs/
+.pm2/
+
+# ─── OS / editor ──────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# local Claude Code config
+.claude/
+
+# ─── Local data archives / demo bundles (multi-GB — never commit) ───
+# Scrape corpora, demo-data.tgz/.zip, d.zip, lsat_windows_data_zip.zip, etc.
+*.zip
+*.tgz
+*.tar.gz
+
+# ─── Ingest resume markers (runtime state, regenerated per run) ───
+.ingest_state/
+
+# ─── Office temp lock files (~$Foo.docx) ───
+~$*
+
+# ─── Reference code copied from another project — not part of this repo ───
+/login_reference/
+
+# ─── Locally-kept deliverables (regenerable), not tracked in source ───
+/CHiPS-RAG_Project_Report.docx
+/chips logo.jpg
+
+# ─── Old local data snapshot (7.8G, regenerable) ───
+/data_local_old/
+
+# Qdrant runtime locks + store-ownership metadata (never commit)
+data/*/db/.lock
+data/*/db/.owner.lock
+data/*/db/.owner.json
+
+# Model weights, package caches and the vLLM venv when kept inside the clone
+# (deploy/storage-env.sh, opt-in via this folder).
+/.storage/

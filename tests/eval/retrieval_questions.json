@@ -1,0 +1,392 @@
+{
+ "about": "Real demo questions (logs/demo_{fg,fg2}.txt) with the evidence an answer needs. A question is answered by retrieval when the evidence reaches the answer model: every pattern of `all` inside one passage of the built evidence (within `window` characters), and/or a passage from a document matching `doc` (regex over URL + title + listing title). Verified against the local corpus 2026-10-09. `absent`: the corpus does not hold the answer — the bot should say so. The --build sample leaves out documents over --max-chars (huge reports where a figure like 2.87 means something else) so a CPU run finishes; the full-size check is --live on the VM.",
+ "window": 400,
+ "questions": [
+  {
+   "id": "fg-01",
+   "pipeline": "fg",
+   "q": "मुख्यमंत्री AI मिशन के लिए कितना बजट रखा गया है?",
+   "all": [
+    "AI\\s*मिशन",
+    "100-100\\s*करोड़|100\\s*करोड़"
+   ]
+  },
+  {
+   "id": "fg-02",
+   "pipeline": "fg",
+   "q": "2026-27 का कुल बजट कितने रुपये का है?",
+   "all": [
+    "1,72,000|172000|1\\s*लाख\\s*72\\s*हजार",
+    "2026|व्यय|बजट|expenditure|budget"
+   ]
+  },
+  {
+   "id": "fg-03",
+   "pipeline": "fg",
+   "q": "What is the total expenditure in the 2026-27 budget?",
+   "all": [
+    "1,72,000|172000|1\\s*लाख\\s*72\\s*हजार",
+    "व्यय|expenditure"
+   ]
+  },
+  {
+   "id": "fg-04",
+   "pipeline": "fg",
+   "q": "2026-27 में पूंजीगत व्यय (capital expenditure) कितना है?",
+   "all": [
+    "26,500|26500|26\\s*हजार\\s*500",
+    "पूंजीगत|capital|capex"
+   ]
+  },
+  {
+   "id": "fg-05",
+   "pipeline": "fg",
+   "q": "What is the fiscal deficit as a percentage of GSDP for 2026-27?",
+   "all": [
+    "2\\.87\\s*%|2\\.87\\s*प्रतिशत",
+    "GSDP|घरेलू\\s*उत्पाद|fiscal\\s*deficit|राजकोषीय|वित्तीय\\s*घाटा"
+   ]
+  },
+  {
+   "id": "fg-06",
+   "pipeline": "fg",
+   "q": "छत्तीसगढ़ के 5 मुख्यमंत्री मिशन कौन से हैं?",
+   "all": [
+    "खेल\\s*उत्कर्ष\\s*मिशन",
+    "पर्यटन\\s*विकास\\s*मिशन",
+    "अधोसंरचना\\s*मिशन"
+   ]
+  },
+  {
+   "id": "fg-08",
+   "pipeline": "fg",
+   "q": "Krishak Unnati Yojana ke liye kitna allocation hai?",
+   "all": [
+    "कृषक\\s*उन्नति|Krishak\\s*Unnati",
+    "10,000|10000|10\\s*हजार"
+   ]
+  },
+  {
+   "id": "fg-09",
+   "pipeline": "fg",
+   "q": "Who is the finance minister of Chhattisgarh?",
+   "all": [
+    "चौधरी|Chaudhary|Choudhary",
+    "वित्त\\s*मंत्री|Finance\\s*Minister"
+   ]
+  },
+  {
+   "id": "fg-10",
+   "pipeline": "fg",
+   "q": "Mahatari Vandan Yojana ka budget kitna hai?",
+   "all": [
+    "महतारी\\s*वंदन|Mahtari\\s*Vandan|Mahatari\\s*Vandan",
+    "8,200|8200"
+   ]
+  },
+  {
+   "id": "fg-11",
+   "pipeline": "fg",
+   "q": "What are the total receipts for 2026-27?",
+   "all": [
+    "1,72,000|172000|1\\s*लाख\\s*72\\s*हजार",
+    "receipt|प्राप्ति"
+   ]
+  },
+  {
+   "id": "fg-12",
+   "pipeline": "fg",
+   "q": "2026-27 me revenue surplus hai ya deficit?",
+   "all": [
+    "राजस्व\\s*घाटा|revenue\\s*(?:surplus|deficit)",
+    "2\\s*हजार\\s*करोड|-2,000"
+   ]
+  },
+  {
+   "id": "fg-13",
+   "pipeline": "fg",
+   "q": "Jal Jeevan Mission ke liye kitna budget hai?",
+   "all": [
+    "जल\\s*जीवन\\s*मिशन|Jal\\s*Jeevan",
+    "3,000\\s*करोड़|3,000\\s*crore"
+   ]
+  },
+  {
+   "id": "fg-14",
+   "pipeline": "fg",
+   "q": "National Health Mission ka allocation kitna hai?",
+   "all": [
+    "राष्ट्रीय\\s*स्वास्थ्य\\s*मिशन|National\\s*Health\\s*Mission",
+    "2,000\\s*करोड़|2,000\\s*crore"
+   ]
+  },
+  {
+   "id": "fg-15",
+   "pipeline": "fg",
+   "q": "What is the GSDP of Chhattisgarh?",
+   "all": [
+    "GSDP|सकल\\s*राज्य\\s*घरेलू",
+    "7,09,553|709553|6,31,290|631290|6,35,918"
+   ]
+  },
+  {
+   "id": "fg-16",
+   "pipeline": "fg",
+   "q": "Bharat Net project ke liye kitna budget hai?",
+   "all": [
+    "भारत\\s*नेट|Bharat\\s*Net",
+    "\\d+\\s*करोड़|crore"
+   ]
+  },
+  {
+   "id": "fg-17",
+   "pipeline": "fg",
+   "q": "मुख्यमंत्री खेल उत्कर्ष मिशन क्या है?",
+   "all": [
+    "खेल\\s*उत्कर्ष\\s*मिशन",
+    "प्रतिभा|खिलाड़ि"
+   ]
+  },
+  {
+   "id": "fg-18",
+   "pipeline": "fg",
+   "q": "Swami Vivekananda Utkrisht Shala Yojana ke liye kitna budget hai?",
+   "all": [
+    "विवेकानंद\\s*उत्कृष्ट|Vivekananda\\s*Utkrisht",
+    "100\\s*करोड़|100\\s*crore"
+   ]
+  },
+  {
+   "id": "fg-21",
+   "pipeline": "fg",
+   "q": "What is the SANKALP framework in the budget?",
+   "all": [
+    "SANKALP|S\\s*ANKALP",
+    "Samaveshi|समावेशी|Aadhar|Nivesh"
+   ]
+  },
+  {
+   "id": "fg-22",
+   "pipeline": "fg",
+   "q": "Mukhyamantri Kanya Vivah Yojana ka allocation kitna hai?",
+   "all": [
+    "कन्या\\s*विवाह|Kanya\\s*Vivah",
+    "38"
+   ]
+  },
+  {
+   "id": "fg-23",
+   "pipeline": "fg",
+   "q": "PM KUSUM yojana ke liye green budget me kitna hai?",
+   "all": [
+    "KUSUM|कुसुम",
+    "22,500|22500"
+   ]
+  },
+  {
+   "id": "fg-24",
+   "pipeline": "fg",
+   "q": "मुख्यमंत्री पर्यटन विकास मिशन के बारे में बताइए",
+   "all": [
+    "पर्यटन\\s*विकास\\s*मिशन",
+    "होमस्टे|सर्किट|ब्रांडिंग"
+   ]
+  },
+  {
+   "id": "fg-25",
+   "pipeline": "fg",
+   "q": "मुख्यमंत्री अधोसंरचना मिशन क्या है?",
+   "all": [
+    "अधोसंरचना\\s*मिशन",
+    "gap|पूंजीगत\\s*निवेश|सामाजिक\\s*पूंजी"
+   ]
+  },
+  {
+   "id": "fg2-01",
+   "pipeline": "fg2",
+   "q": "छत्तीसगढ़ में स्थानांतरण नीति क्या है?",
+   "doc": "स्थानांतरण\\s*नीति\\s*(?:वर्ष\\s*)?2025|स्‍थानांतरण\\s*नीति\\s*वर्ष\\s*2025"
+  },
+  {
+   "id": "fg2-02",
+   "pipeline": "fg2",
+   "q": "दिव्यांगजनों के लिए आरक्षण कितना प्रतिशत है?",
+   "all": [
+    "दिव्यांग",
+    "0?7\\s*प्रतिशत|07\\s*%|7\\s*%"
+   ]
+  },
+  {
+   "id": "fg2-03",
+   "pipeline": "fg2",
+   "q": "अनुकंपा नियुक्ति (compassionate appointment) के नियम क्या हैं?",
+   "doc": "अनुकम्पा|अनुकंपा"
+  },
+  {
+   "id": "fg2-06",
+   "pipeline": "fg2",
+   "q": "सामान्य प्रशासन विभाग का मुख्य कार्य क्या है?",
+   "all": [
+    "प्रशासनिक\\s*क्षमता"
+   ]
+  },
+  {
+   "id": "fg2-07",
+   "pipeline": "fg2",
+   "q": "General Administration Department kya kaam karta hai?",
+   "all": [
+    "प्रशासनिक\\s*क्षमता"
+   ]
+  },
+  {
+   "id": "fg2-12",
+   "pipeline": "fg2",
+   "q": "civil list kya hoti hai?",
+   "doc": "civil\\s*list|सिविल\\s*सूची"
+  },
+  {
+   "id": "fg2-13",
+   "pipeline": "fg2",
+   "q": "राज्यपाल के अभिभाषण की मुख्य बातें क्या हैं?",
+   "doc": "rajyapal_speech|राज्यपाल.*अभिभाषण"
+  },
+  {
+   "id": "fg2-15",
+   "pipeline": "fg2",
+   "q": "GAD ke awards and grants kya hain?",
+   "all": [
+    "अहिंसा\\s*पुर[सष]्कार|रविशंकर\\s*शुक्ल\\s*सम्मान|अग्रसेन\\s*पुर[सष]्कार"
+   ]
+  },
+  {
+   "id": "fg2-18",
+   "pipeline": "fg2",
+   "q": "स्थानांतरण पर प्रतिबंध की अवधि क्या है?",
+   "all": [
+    "प्रतिबंध",
+    "स्थानांतरण"
+   ],
+   "doc": "स्थानांतरण\\s*नीति\\s*(?:वर्ष\\s*)?2025"
+  },
+  {
+   "id": "fg2-20",
+   "pipeline": "fg2",
+   "q": "अनुकंपा नियुक्ति के लिए पात्रता क्या है?",
+   "doc": "अनुकम्पा|अनुकंपा"
+  },
+  {
+   "id": "fg2-25",
+   "pipeline": "fg2",
+   "q": "seniority list me kaun se details hote hain?",
+   "doc": "civil\\s*list|वरिष्ठता\\s*सूची|पदक्रम\\s*सूची|gradation"
+  },
+  {
+   "id": "fg2-04",
+   "pipeline": "fg2",
+   "q": "वरिष्ठता सूची कैसे बनाई जाती है?",
+   "absent": true
+  },
+  {
+   "id": "fg2-09",
+   "pipeline": "fg2",
+   "q": "अनुसूचित जाति और जनजाति के लिए आरक्षण कितना है?",
+   "absent": true
+  },
+  {
+   "id": "fg2-21",
+   "pipeline": "fg2",
+   "q": "cadre management kya hai?",
+   "absent": true
+  },
+  {
+   "id": "fg2-01-en",
+   "pipeline": "fg2",
+   "q": "What is the transfer policy of Chhattisgarh?",
+   "doc": "स्थानांतरण\\s*नीति\\s*(?:वर्ष\\s*)?2025|स्‍थानांतरण\\s*नीति\\s*वर्ष\\s*2025"
+  },
+  {
+   "id": "fg2-01-hl",
+   "pipeline": "fg2",
+   "q": "chhattisgarh me transfer policy kya hai?",
+   "doc": "स्थानांतरण\\s*नीति\\s*(?:वर्ष\\s*)?2025|स्‍थानांतरण\\s*नीति\\s*वर्ष\\s*2025"
+  },
+  {
+   "id": "fg2-02-en",
+   "pipeline": "fg2",
+   "q": "What percentage of reservation is given to persons with disabilities?",
+   "all": [
+    "दिव्यांग",
+    "0?7\\s*प्रतिशत|07\\s*%|7\\s*%"
+   ]
+  },
+  {
+   "id": "fg2-02-hl",
+   "pipeline": "fg2",
+   "q": "divyang logon ke liye aarakshan kitna percent hai?",
+   "all": [
+    "दिव्यांग",
+    "0?7\\s*प्रतिशत|07\\s*%|7\\s*%"
+   ]
+  },
+  {
+   "id": "fg2-03-en",
+   "pipeline": "fg2",
+   "q": "What are the rules for compassionate appointment?",
+   "doc": "अनुकम्पा|अनुकंपा"
+  },
+  {
+   "id": "fg2-03-hl",
+   "pipeline": "fg2",
+   "q": "anukampa niyukti ke niyam kya hain?",
+   "doc": "अनुकम्पा|अनुकंपा"
+  },
+  {
+   "id": "fg2-06-en",
+   "pipeline": "fg2",
+   "q": "What is the main function of the General Administration Department?",
+   "all": [
+    "प्रशासनिक\\s*क्षमता"
+   ]
+  },
+  {
+   "id": "fg2-15-en",
+   "pipeline": "fg2",
+   "q": "What awards and grants does GAD give?",
+   "all": [
+    "अहिंसा\\s*पुर[सष]्कार|रविशंकर\\s*शुक्ल\\s*सम्मान|अग्रसेन\\s*पुर[सष]्कार"
+   ]
+  },
+  {
+   "id": "fg2-18-en",
+   "pipeline": "fg2",
+   "q": "How long is the ban on transfers?",
+   "all": [
+    "प्रतिबंध",
+    "स्थानांतरण"
+   ],
+   "doc": "स्थानांतरण\\s*नीति\\s*(?:वर्ष\\s*)?2025"
+  },
+  {
+   "id": "fg2-18-hl",
+   "pipeline": "fg2",
+   "q": "tabadle par pratibandh kab tak rehta hai?",
+   "all": [
+    "प्रतिबंध",
+    "स्थानांतरण"
+   ],
+   "doc": "स्थानांतरण\\s*नीति\\s*(?:वर्ष\\s*)?2025"
+  },
+  {
+   "id": "fg2-20-en",
+   "pipeline": "fg2",
+   "q": "Who is eligible for compassionate appointment?",
+   "doc": "अनुकम्पा|अनुकंपा"
+  },
+  {
+   "id": "fg2-20-hl",
+   "pipeline": "fg2",
+   "q": "anukampa niyukti ke liye kaun eligible hai?",
+   "doc": "अनुकम्पा|अनुकंपा"
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+  "chips": {
+    "nodePort": 3001,
+    "flaskPort": 5001,
+    "collection": "db3",
+    "dataRoot": "chips",
+    "sarvamKeyEnv": "SARVAM_API_KEY_CHIPS",
+    "label": "CHiPS Document Assistant",
+    "shortLabel": "CHiPS",
+    "org": "Chhattisgarh Infotech Promotion Society",
+    "subtitle": "Document Assistant",
+    "logo": "img/chips-logo.jpg"
+  },
+  "fg": {
+    "nodePort": 3002,
+    "flaskPort": 5002,
+    "collection": "db3",
+    "dataRoot": "fg",
+    "sarvamKeyEnv": "SARVAM_API_KEY_FG",
+    "label": "CG Finance Intelligence AI",
+    "shortLabel": "Finance",
+    "org": "Finance Department, Government of Chhattisgarh",
+    "subtitle": "Finance Intelligence",
+    "logo": "img/cg-emblem.png"
+  },
+  "fg2": {
+    "nodePort": 3003,
+    "flaskPort": 5003,
+    "collection": "db3",
+    "dataRoot": "fg2",
+    "sarvamKeyEnv": "SARVAM_API_KEY_FG2",
+    "label": "GAD Governance Assistant",
+    "shortLabel": "GAD",
+    "org": "General Administration Department, Government of Chhattisgarh",
+    "subtitle": "Governance Assistant",
+    "logo": "img/cg-emblem.png"
+  }
+}

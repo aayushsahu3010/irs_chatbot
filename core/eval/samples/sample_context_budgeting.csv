@@ -1,0 +1,4 @@
+query_id,query,ranked_passage_ids,gold_passage_ids,gold_answer_span
+CB001,What is the ceiling on casual leave?,"[""leave_policy.pdf#1"", ""circular_memo.pdf#4""]","[""leave_policy.pdf#1""]","एक कैलेण्डर वर्ष में अधिकतम 15 दिनों का आकस्मिक अवकाश देय होगा।"
+CB002,Who sanctions advance from GPF?,"[""gpf_rules.pdf#5"", ""treasury_code.pdf#8""]","[""gpf_rules.pdf#5""]","विभागाध्यक्ष अथवा प्राधिकृत सक्षम अधिकारी द्वारा अग्रिम स्वीकृत किया जा सकेगा।"
+

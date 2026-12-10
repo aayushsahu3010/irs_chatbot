@@ -1,0 +1,5 @@
+query_id,query,candidate_passage_ids,gold_passage_ids
+RR001,What is the probation period for direct recruitment?,"[""doc_service_rules.pdf#12"", ""doc_leave.pdf#2"", ""doc_probation.pdf#3"", ""doc_bonus.pdf#1""]","[""doc_probation.pdf#3""]"
+RR002,स्थानांतरण आदेश पर आपत्ति की समय सीमा,"[""doc_misc.pdf#1"", ""circular_transfer_2026.pdf#2"", ""doc_tender.pdf#5""]","[""circular_transfer_2026.pdf#2""]"
+RR003,Dearness Allowance rates 2025,"[""finance_da_order_2025.pdf#1"", ""pension_rules.pdf#4""]","[""finance_da_order_2025.pdf#1""]"
+

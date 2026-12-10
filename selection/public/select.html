@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHiPS-RAG • Select Pipeline</title>
+  <link rel="stylesheet" href="design-system.css" />
+  <style>
+    /* Tokens & base come from the shared design system (design-system.css). */
+    * { box-sizing:border-box; margin:0; }
+    body {
+      min-height:100vh; font-family:var(--font); color:var(--text); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+      background:
+        radial-gradient(1100px 520px at 50% -20%, #d9e5f3 0%, rgba(217,229,243,0) 60%),
+        var(--canvas);
+    }
+    body::before {
+      content:""; position:fixed; inset:0; pointer-events:none; opacity:.5; z-index:0;
+      background-image:radial-gradient(rgba(23,58,94,.04) 1px, transparent 1px); background-size:22px 22px;
+    }
+
+    nav {
+      position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between;
+      padding:14px 30px; background:rgba(255,255,255,.85); backdrop-filter:blur(8px);
+      border-bottom:1px solid var(--border); box-shadow:0 1px 0 rgba(15,41,66,.03);
+    }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand img { width:34px; height:34px; object-fit:contain; }
+    .brand .txt b { font-size:16px; font-weight:700; letter-spacing:-.01em; }
+    .brand .txt b span { color:var(--navy); }
+    .brand .txt small { display:block; font-size:10.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--blue); margin-top:1px; }
+
+    main { position:relative; z-index:1; max-width:1060px; margin:60px auto; padding:0 28px; }
+    .lead { margin-bottom:30px; }
+    .lead .eyebrow { font-size:11.5px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--blue); margin-bottom:8px; }
+    .lead h1 { font-size:27px; font-weight:700; letter-spacing:-.02em; }
+    .lead p { color:var(--text-2); font-size:14.5px; margin-top:7px; max-width:560px; line-height:1.6; }
+
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:20px; }
+    .card {
+      position:relative; background:var(--bg); border:1px solid var(--border); border-radius:var(--r);
+      padding:26px 26px 24px; display:flex; flex-direction:column; overflow:hidden;
+      box-shadow:var(--shadow-sm); transition:transform .2s var(--ease), box-shadow .2s var(--ease), border-color .2s var(--ease);
+    }
+    .card::before {
+      content:""; position:absolute; top:0; left:0; right:0; height:3px; opacity:0;
+      background:linear-gradient(90deg, var(--navy), var(--blue)); transition:opacity .2s var(--ease);
+    }
+    .card:hover { transform:translateY(-3px); box-shadow:var(--shadow-md); border-color:var(--navy-border); }
+    .card:hover::before { opacity:1; }
+    .card .icon {
+      width:54px; height:54px; border-radius:14px; display:flex; align-items:center; justify-content:center; margin-bottom:18px;
+      background:linear-gradient(160deg, var(--navy-tint) 0%, #f4f8fc 100%); border:1px solid var(--navy-border);
+    }
+    .card .icon img { width:32px; height:32px; object-fit:contain; display:block; }
+    .card h2 { font-size:16px; font-weight:700; margin-bottom:7px; letter-spacing:-.01em; }
+    .card p { font-size:13.5px; color:var(--text-2); line-height:1.6; margin-bottom:22px; flex:1; }
+    .card button {
+      width:100%; padding:12px; border:0; border-radius:var(--r-sm); display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      background:linear-gradient(180deg, var(--blue-2) 0%, var(--blue) 100%);
+      color:#fff; font-size:14px; font-weight:600; font-family:var(--font); cursor:pointer; letter-spacing:.01em;
+      box-shadow:0 1px 2px rgba(23,58,94,.25), 0 6px 14px -6px rgba(61,120,180,.5);
+      transition:filter .16s var(--ease), box-shadow .16s var(--ease), transform .12s var(--ease);
+    }
+    .card button svg { width:16px; height:16px; transition:transform .16s var(--ease); }
+    .card button:hover:not(:disabled) { filter:brightness(1.07); box-shadow:0 2px 4px rgba(23,58,94,.28), 0 10px 20px -6px rgba(61,120,180,.55); }
+    .card button:hover:not(:disabled) svg { transform:translateX(2px); }
+    .card button:active:not(:disabled) { transform:translateY(1px); }
+    .card button:disabled { opacity:.65; cursor:default; box-shadow:none; }
+    .err { margin-top:10px; color:var(--red); font-size:12.5px; min-height:15px; font-weight:500; }
+
+    .page-foot { position:relative; z-index:1; text-align:center; color:var(--text-3); font-size:11.5px; padding:8px 0 40px; }
+    .dept-section { margin-top:44px; }
+    .dept-section h2.section-title { font-size:18px; font-weight:700; letter-spacing:-.01em; margin-bottom:6px; }
+    .dept-section .section-sub { color:var(--text-2); font-size:13.5px; margin-bottom:18px; }
+    .card a.open { display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;
+      padding:11px 18px; border-radius:var(--radius); font-weight:600; font-size:14px; color:#fff;
+      background:linear-gradient(180deg, var(--blue-2) 0%, var(--blue) 100%); }
+    .card a.open:hover { filter:brightness(1.07); }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a class="brand" href="/select" title="Home" aria-label="Home">
+      <img src="/img/cg-emblem.png" alt="Government of Chhattisgarh emblem" />
+      <div class="txt"><b><span>CHiPS</span>-RAG</b><small>Government Intelligent Assistant</small></div>
+    </a>
+  </nav>
+
+  <main>
+    <div class="lead">
+      <div class="eyebrow">Workspaces</div>
+      <h1>Select a workspace</h1>
+      <p>Choose a department pipeline to query its documents or manage its knowledge base.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="icon"><img src="/img/chips-logo.jpg" alt="CHiPS logo" /></div>
+        <h2>CHiPS Document Assistant</h2>
+        <p>AI-powered search across CHiPS documents and circulars.</p>
+        <button class="launch" data-pipeline="chips">Launch <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+        <div class="err"></div>
+      </div>
+
+      <div class="card">
+        <div class="icon"><img src="/img/cg-emblem.png" alt="Government of Chhattisgarh emblem" /></div>
+        <h2>CG Finance Intelligence AI</h2>
+        <p>Financial document search with AI-assisted insights.</p>
+        <button class="launch" data-pipeline="fg">Launch <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+        <div class="err"></div>
+      </div>
+
+      <div class="card">
+        <div class="icon"><img src="/img/cg-emblem.png" alt="Government of Chhattisgarh emblem" /></div>
+        <h2>GAD Governance Assistant</h2>
+        <p>Centralized AI search for GAD released documents.</p>
+        <button class="launch" data-pipeline="fg2">Launch <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+        <div class="err"></div>
+      </div>
+    </div>
+
+    <section class="dept-section hidden" id="dept-section" aria-labelledby="dept-title">
+      <h2 class="section-title" id="dept-title">Department assistants</h2>
+      <p class="section-sub">Each answers from its own department’s documents. Sign in with the account your department gave you.</p>
+      <div class="grid" id="dept-grid"></div>
+    </section>
+  </main>
+  <div class="page-foot">Restricted access · Government of Chhattisgarh</div>
+
+  <script>
+    'use strict';
+
+    // Emblems come from pipelines.json (via /select/pipelines) rather than being
+    // hardcoded per card, so a card, that bot's login page and its app shell always
+    // show the same logo. The src in the markup is only the pre-fetch placeholder.
+    (async function applyCardLogos() {
+      let registry;
+      try {
+        const res = await fetch('/select/pipelines');
+        if (!res.ok) return;              // keep the static fallback emblems
+        registry = await res.json();
+      } catch (_) { return; }
+      document.querySelectorAll('.card').forEach((card) => {
+        const name = card.querySelector('.launch')?.dataset.pipeline;
+        const brand = name && registry[name];
+        const img = card.querySelector('.icon img');
+        if (!brand || !brand.logo || !img) return;
+        img.src = brand.logo.startsWith('/') ? brand.logo : `/${brand.logo}`;
+        img.alt = `${brand.shortLabel} emblem`;
+      });
+    })();
+
+    // Department assistants (the department platform on the CHiPS bot).
+    (async function listDepartments() {
+      let data;
+      try {
+        const res = await fetch('/select/departments');
+        if (!res.ok) return;
+        data = await res.json();
+      } catch (_) { return; }
+      const list = (data && data.departments) || [];
+      if (!list.length) return;
+      const grid = document.getElementById('dept-grid');
+      for (const d of list) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = '<div class="icon"><img src="/img/cg-emblem.png" alt="" /></div><h2></h2>'
+          + '<p>Questions answered from this department’s documents, with sources.</p><a class="open">Open</a>';
+        card.querySelector('h2').textContent = d.name;
+        card.querySelector('a.open').href = d.url;
+        grid.appendChild(card);
+      }
+      document.getElementById('dept-section').classList.remove('hidden');
+    })();
+
+    document.querySelectorAll('.launch').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const err = btn.parentElement.querySelector('.err');
+        err.textContent = '';
+        btn.disabled = true; btn.textContent = 'Launching…';
+        try {
+          const res = await fetch('/select/launch', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pipeline: btn.dataset.pipeline }),
+          });
+          const data = await res.json();
+          if (data.success && data.url) window.location.href = data.url;
+          else throw new Error(data.error || 'Launch failed');
+        } catch (e) {
+          err.textContent = 'Error: ' + e.message;
+          btn.disabled = false; btn.textContent = 'Launch';
+        }
+      });
+    });
+    // Reset launch buttons whenever this page is shown — including a back/forward
+    // navigation restored from the bfcache, which would otherwise leave a button
+    // frozen on "Launching…" after the user returns from a pipeline.
+    window.addEventListener('pageshow', () => {
+      document.querySelectorAll('.launch').forEach((btn) => {
+        btn.disabled = false;
+        btn.textContent = 'Launch';
+      });
+      document.querySelectorAll('.err').forEach((el) => { el.textContent = ''; });
+    });
+  </script>
+</body>
+</html>

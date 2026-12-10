@@ -1,0 +1,50 @@
+# Qdrant in server mode — the durable answer to the embedded store's single-writer limit.
+#
+#   docker compose -f deploy/qdrant-server.yml up -d
+#   QDRANT_MODE=remote  (in .env, or exported before launching)
+#
+# Embedded ("local") Qdrant allows exactly ONE process to hold a store, which is why a
+# CLI could not run while a backend was up, and why a restart could race its own
+# predecessor. In server mode the container owns the storage and every backend, ingest
+# job and CLI talks to it over the network, so that whole class of contention stops
+# existing. It also lifts the local-mode performance ceiling: data/fg/db holds 26,399
+# points against a 20,000-point recommendation, and each open loads the collection into
+# RAM (measured at ~200s for that store) — the server keeps it loaded once.
+#
+# The code needs no change: qdrant_store reads QDRANT_MODE and skips the ownership lock
+# entirely when remote, because the server is the single writer.
+#
+# Migrating existing data: the collections live in data/<pipeline>/db. Either re-ingest
+# into the server (uv run python scripts/ingest_corpus.py, with QDRANT_MODE=remote set),
+# or snapshot/restore per collection. Re-ingesting is simplest and is the tested path.
+#
+# All three pipelines share one server, separated by collection name: in server mode
+# core/qdrant_store.py names each bot's collection "<bot>__<collection>" (fg2__db3 …)
+# automatically — they all default to "db3", which was safe only with a directory per bot.
+#
+# The GPU VM does not use this file: deploy/gpu-vm.sh runs the same Qdrant version as a
+# single binary (no Docker) on 127.0.0.1:6333 for the index and serve phases.
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.17.0        # match the pinned qdrant-client (see pyproject)
+    container_name: rag-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333"           # REST — bound to loopback, not the public NIC
+      - "127.0.0.1:6334:6334"           # gRPC (QDRANT_PREFER_GRPC=1)
+    volumes:
+      - qdrant-storage:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__ENABLE_TLS: "false"
+      # Set an API key for anything reachable beyond loopback, and put the same value
+      # in QDRANT_API_KEY so qdrant_store sends it.
+      # QDRANT__SERVICE__API_KEY: "change-me"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/6333 && echo ok >&3"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  qdrant-storage:
