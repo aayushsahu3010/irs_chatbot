@@ -8,7 +8,10 @@ from time import perf_counter
 
 import httpx
 
-from rackroom_config import GatewayConfig
+if __package__:
+    from .rackroom_config import GatewayConfig
+else:
+    from rackroom_config import GatewayConfig
 
 logger = logging.getLogger(__name__)
 
