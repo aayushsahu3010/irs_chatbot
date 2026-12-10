@@ -1,0 +1,19 @@
+# Include in nginx's http context, and configure valid departmental TLS certificates.
+limit_req_zone $binary_remote_addr zone=disaster_public:10m rate=10r/m;
+server {
+    listen 443 ssl;
+    server_name disaster.example.invalid;
+    ssl_certificate /path/to/fullchain.pem;
+    ssl_certificate_key /path/to/private-key.pem;
+    client_max_body_size 26m;
+    location ~ ^/api/(chat|feedback)$ {
+        limit_req zone=disaster_public burst=6 nodelay;
+        limit_req_status 429;
+        proxy_read_timeout 90s;
+        proxy_pass http://127.0.0.1:5050;
+    }
+    location / {
+        proxy_read_timeout 90s;
+        proxy_pass http://127.0.0.1:5050;
+    }
+}

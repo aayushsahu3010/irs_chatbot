@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Disaster Knowledge Base</title>
+  <link rel="stylesheet" href="/static/disaster.css">
+  <script src="/static/admin.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap"><h1>Knowledge base administration</h1></div></header>
+  <main class="wrap">
+    <label>Admin token <input type="password" id="token" autocomplete="off"></label>
+    <div class="bar"><button id="refresh">Refresh documents</button><button id="metrics">Load analytics</button></div>
+    <form id="upload">
+      <h2>Upload documents</h2>
+      <div class="fields">
+        <label>Files <input type="file" name="files" multiple accept=".pdf,.docx,.txt,.csv,.xlsx" required></label>
+        <label>Title <input name="title" maxlength="250"></label>
+        <label>Authority <input name="authority" required maxlength="200"></label>
+        <label>Hazard <select name="hazard"><option>flood</option><option>drought</option><option>heat-wave</option><option>cold-wave</option><option>thunderstorm</option><option>lightning</option></select></label>
+        <label>Publication date <input type="date" name="published_on"></label>
+        <label>Effective date <input type="date" name="effective_on"></label>
+        <label>Replace document ID <input name="document_id"></label>
+      </div>
+      <button>Queue upload</button>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="versions" aria-label="Document versions"></section>
+    <pre id="analytics" aria-label="Query analytics"></pre>
+  </main>
+</body>
+</html>

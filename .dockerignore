@@ -1,0 +1,9 @@
+**
+!disaster.Dockerfile
+!disaster_requirements.txt
+!disaster_app/
+!disaster_app/**
+!rackroom_integration/
+!rackroom_integration/rackroom.py
+!rackroom_integration/rackroom_config.py
+**/__pycache__/

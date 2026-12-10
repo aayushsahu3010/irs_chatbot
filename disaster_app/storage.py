@@ -134,10 +134,12 @@ class Store:
             ).fetchone()
             if not owner:
                 return False
-            row = conn.execute("SELECT state FROM document_versions WHERE id=%s FOR UPDATE",
-                               (version,)).fetchone()
+            row = conn.execute(
+                """SELECT state,(effective_on IS NULL OR effective_on<=current_date) AS effective
+                   FROM document_versions WHERE id=%s FOR UPDATE""", (version,),
+            ).fetchone()
             state = row["state"]
-            if action == "approve" and state == "pending_review":
+            if action == "approve" and state == "pending_review" and row["effective"]:
                 conn.execute("""UPDATE document_versions SET state='superseded'
                                 WHERE document_id=%s AND state='approved'""", (owner["id"],))
                 target = "approved"

@@ -1,0 +1,18 @@
+:root { color-scheme: light; font: 16px/1.6 system-ui, sans-serif; color: #172a28; background: #edf2ef; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #143e37; color: #fff; padding: 1.5rem 0; }
+.wrap { width: min(100% - 2rem, 58rem); margin: auto; }
+main { padding-block: 1.5rem; }
+h1, h2, p { margin-block: .35em .65em; }
+form, article { background: #fff; border: 1px solid #adbfba; border-radius: .5rem; padding: 1rem; margin-block: 1rem; }
+.bar, .fields { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block: .6rem; }
+label { display: block; font-weight: 600; }
+select, input, textarea, button { font: inherit; }
+select, input, textarea { display: block; max-width: 100%; padding: .45rem; border: 1px solid #657f78; border-radius: .35rem; }
+textarea { width: 100%; }
+button { border: 1px solid #16483e; border-radius: .35rem; padding: .45rem .75rem; color: white; background: #16483e; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid #9d4200; outline-offset: 3px; }
+a { color: #175b51; }
+pre, .message { white-space: pre-wrap; overflow-wrap: anywhere; }

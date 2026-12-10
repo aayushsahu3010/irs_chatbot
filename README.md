@@ -1,5 +1,13 @@
 # CHiPS-RAG
 
+## Disaster chatbot branch
+
+The focused Flask application lives in `disaster_app/`. Start with
+[deployment and local setup](DEPLOYMENT.md), then see the [architecture](ARCHITECTURE.md),
+[security boundaries](SECURITY.md), [cleanup manifest](CLEANUP_MANIFEST.md),
+[API reference](docs/DISASTER_API.md), and [user and administrator guide](docs/DISASTER_ADMIN_USER.md).
+The original CHiPS-RAG instructions below describe the legacy services.
+
 A multi-department **Retrieval-Augmented Generation (RAG)** system for government / organizational
 documents in **Hindi and English**. It ingests scanned PDFs into a searchable vector store and answers
 natural-language questions with citations back to the source documents.

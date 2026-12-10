@@ -3,6 +3,7 @@ import hashlib
 import io
 import re
 import subprocess
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -80,8 +81,8 @@ def pdf_blocks(content, command):
         if len(pdf) > MAX_PAGES:
             raise ReviewRequired("pdf_page_limit")
         for index in range(len(pdf)):
-            with pdf[index] as page:
-                with page.get_textpage() as text_page:
+            with closing(pdf[index]) as page:
+                with closing(page.get_textpage()) as text_page:
                     text = text_page.get_text_bounded().strip()
                 if not readable(text):
                     text = ocr_page(page, command).strip()

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Disaster Information Assistant</title>
+  <link rel="stylesheet" href="/static/disaster.css">
+  <script src="/static/chat.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap"><p>CHHATTISGARH · DISASTER INFORMATION</p><h1>Disaster Information Assistant</h1>
+  <p>Explore guidance from approved documents. This service does not dispatch emergency assistance.</p></div></header>
+  <main class="wrap">
+    <div class="bar"><h2>Ask a question</h2><button id="new" type="button">New conversation</button></div>
+    <form id="chat">
+      <div class="fields">
+        <label>Language <select name="language"><option value="auto">Auto</option><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select></label>
+        <label>Hazard <select name="hazard"><option value="">All hazards</option><option>flood</option><option>drought</option><option>heat-wave</option><option>cold-wave</option><option>thunderstorm</option><option>lightning</option></select></label>
+        <label>Documents to compare <select multiple id="documents" size="3"></select></label>
+      </div>
+      <div id="suggestions" class="bar">
+        <button type="button" data-question="What do the approved flood preparedness documents say?">Flood preparedness</button>
+        <button type="button" data-question="लू से बचाव के लिए स्वीकृत दस्तावेज़ क्या कहते हैं?">लू से बचाव</button>
+        <button type="button" data-question="Bijli girne par documents mein kya guidance hai?">Lightning guidance</button>
+      </div>
+      <label for="question">Your question</label>
+      <textarea id="question" required maxlength="1500" rows="3"></textarea>
+      <div class="bar"><button id="send">Send question</button><button type="button" id="regenerate" disabled>Regenerate</button></div>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="conversation" aria-label="Current conversation" aria-live="polite"></section>
+  </main>
+</body>
+</html>
