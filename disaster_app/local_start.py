@@ -2,6 +2,7 @@
 
 import logging
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -45,18 +46,24 @@ def wait_ready(client, url, processes, timeout=15):
     raise RuntimeError("Startup timed out. Check the service output above.")
 
 
+def listening(host, port):
+    try:
+        with socket.create_connection((host, port), timeout=2):
+            return True
+    except (ConnectionRefusedError, TimeoutError):
+        return False
+
+
 def ensure_qdrant(settings, client, stack):
     address = urlsplit(settings.qdrant_url)
     if (address.scheme != "http" or address.hostname not in {"127.0.0.1", "localhost"}
             or address.path.rstrip("/") or address.query or address.fragment):
         return
     health = settings.qdrant_url.rstrip("/") + "/healthz"
-    try:
+    if listening(address.hostname, address.port or 80):
         if client.get(health).is_success:
             return
         raise RuntimeError("The configured local Qdrant address is occupied or unhealthy.")
-    except httpx.ConnectError:
-        pass
     default = settings.storage / "tools" / "qdrant" / ("qdrant.exe" if os.name == "nt" else "qdrant")
     executable = Path(os.getenv("DISASTER_QDRANT_EXECUTABLE", str(default))).resolve()
     if not executable.is_file():
@@ -94,11 +101,7 @@ def start_local(settings):
     with ExitStack() as stack:
         client = stack.enter_context(httpx.Client(timeout=1, trust_env=False))
         try:
-            try:
-                client.get("http://127.0.0.1:5050/health/live")
-            except httpx.ConnectError:
-                pass
-            else:
+            if listening("127.0.0.1", 5050):
                 raise RuntimeError("Port 5050 is already in use. Stop the existing web app before starting another.")
             if settings.qdrant_url:
                 ensure_qdrant(settings, client, stack)
