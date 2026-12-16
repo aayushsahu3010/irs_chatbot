@@ -37,6 +37,7 @@ class Settings:
     fallback_enabled: bool = False
     streaming_enabled: bool = False
     refine_answers: bool = False
+    rerank_enabled: bool = False
     request_timeout: float = 30
     total_timeout: float = 45
     max_tokens: int = 512
@@ -153,5 +154,6 @@ class Settings:
             chat_gateway=chat_gateway, fallback_enabled=fallback_enabled, request_timeout=request_timeout,
             streaming_enabled=env.get("LLM_STREAMING_ENABLED", "").lower() == "true",
             refine_answers=env.get("LLM_REFINE_ANSWERS", "true").lower() == "true",
+            rerank_enabled=env.get("LLM_RERANK_ENABLED", "true").lower() == "true",
             total_timeout=total_timeout, max_tokens=max_tokens, temperature=temperature,
         )

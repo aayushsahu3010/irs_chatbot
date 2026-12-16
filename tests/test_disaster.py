@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 from zipfile import ZipFile
 
-from disaster_app.answers import answer, fuse, synthesize, validate_selection
+from disaster_app.answers import answer, fuse, rerank, synthesize, validate_selection
 from disaster_app.ingestion import Block, blocks, chunks, validate
 from disaster_app.language import language, normalize, resolve_followup, variants
 
@@ -94,6 +94,16 @@ class IngestionTests(unittest.TestCase):
         self.assertTrue(all(item.page == 2 for item in packed[2:]))
 
 
+class HazardTypoTests(unittest.TestCase):
+    def test_corrects_different_edits_without_changing_common_words(self):
+        from disaster_app.language import correct_hazard_typos, search_intent
+
+        self.assertEqual(correct_hazard_typos("flodo, drougth, lightnig, floor and lighting"),
+                         "flood, drought, lightning, floor and lighting")
+        self.assertIn("lightning guide", search_intent("tell me about lightinig"))
+        self.assertEqual(search_intent("Where are the floor lights?"), "Where are the floor lights?")
+
+
 class LocalStartupTests(unittest.TestCase):
     def test_cannot_migrate_remote_or_irs_database(self):
         from disaster_app.local_start import start_local
@@ -106,6 +116,14 @@ class LocalStartupTests(unittest.TestCase):
 
 
 class AnswerTests(unittest.TestCase):
+    def test_reranking_can_promote_a_passage_and_reject_unknown_ids(self):
+        provider = Mock()
+        candidates = [{"id": i, "title": "Fixture", "original_text": str(i)} for i in range(1, 6)]
+        provider.chat.return_value = '{"ids":[5,2]}'
+        self.assertEqual([row["id"] for row in rerank(provider, "question", candidates, 3)], [5, 2, 1])
+        provider.chat.return_value = '{"ids":[99]}'
+        self.assertEqual(rerank(provider, "question", candidates, 3), candidates[:3])
+
     def setUp(self):
         self.doc = uuid4()
         self.row = {"id": 1, "document_id": self.doc, "version_id": uuid4(),

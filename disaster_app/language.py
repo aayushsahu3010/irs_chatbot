@@ -14,6 +14,9 @@ ALIASES = {
 }
 ROMAN_HINDI = {"kya", "kaise", "kitna", "kitne", "hai", "hain", "mein", "kab", "batao",
                "baadh", "sookha", "aandhi", "vajrapat", "isse", "bachne", "chahiye"}
+HAZARD_TERMS = (
+    "flood", "drought", "heatwave", "coldwave", "thunderstorm", "lightning", "snakebite"
+)
 EMERGENCY = re.compile(
     r"\b(?:help now|urgent rescue|trapped|unconscious|bacha[o]+|rescue now|snake bit me|saap ne kaata)\b"
     r"|फँस|फंस|बचाओ|बेहोश|तुरंत मदद", re.IGNORECASE
@@ -29,14 +32,47 @@ LANGUAGE_SWITCH = {
 }
 
 
+def one_typo(word, term):
+    """Match one insertion, deletion, substitution or adjacent transposition."""
+    if abs(len(word) - len(term)) > 1:
+        return False
+    if len(word) != len(term):
+        shorter, longer = sorted((word, term), key=len)
+        return any(longer[:i] + longer[i + 1:] == shorter for i in range(len(longer)))
+    differences = [i for i, (left, right) in enumerate(zip(word, term)) if left != right]
+    if len(differences) == 1:
+        return True
+    if len(differences) == 2:
+        first, second = differences
+        return second == first + 1 and word[first:second + 1] == term[first:second + 1][::-1]
+    return False
+
+
+def correct_hazard_typos(question):
+    def replace(match):
+        original = match.group()
+        word = original.lower()
+        if word in HAZARD_TERMS or word in {"lighting", "lightening", "floor", "blood"}:
+            return original
+        candidates = [term for term in HAZARD_TERMS if one_typo(word, term)]
+        return candidates[0] if len(candidates) == 1 else original
+
+    return re.sub(r"\b[a-z]{5,16}\b", replace, question, flags=re.I)
+
+
 def search_intent(question, hazard=None):
     """Clarify common hazard wording while preserving the user's language choice."""
+    question = re.sub(r"\b(?:lightinig|lightining)\b",
+                      "lightning", question, flags=re.I)
+    question = correct_hazard_typos(question)
     if hazard == "lightning" or (
         hazard is None and re.search(r"\b(?:prevent|avoid|survive)\s+lighting\b", question, re.I)
     ):
         question = re.sub(r"\blighting\b", "lightning", question, flags=re.I)
     if re.fullmatch(r"how\s+to\s+prevent\s+lightning[?\s]*", question, re.I):
         question = "What precautions does the approved lightning guide recommend?"
+    elif re.fullmatch(r"tell me about\s+lightning[?\s]*", question, re.I):
+        question = "What precautions does the approved lightning guide recommend for someone outdoors?"
     question = re.sub(
         r"^(?:heat\s*wave|loo)\s+(?:ke\s+(?:time|samay)|mein)\s+"
         r"bah[ae]r\s+kaam\s+karne\s+wal\w*\s+ke\s+liye\s+kya\s+"
