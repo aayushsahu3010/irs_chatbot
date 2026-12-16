@@ -58,12 +58,13 @@ class RackRoom:
         self.client.close()
 
     @contextmanager
-    def _request(self, method, route, payload=None):
+    def _request(self, method, route, payload=None, *, timeout=None):
         started = perf_counter()
         metrics = {}
         outcome = "error"
         try:
-            with self.client.stream(method, route, json=payload) as response:
+            options = {} if timeout is None else {"timeout": httpx.Timeout(timeout, connect=min(5, timeout))}
+            with self.client.stream(method, route, json=payload, **options) as response:
                 status = response.status_code
                 metrics["status"] = status
                 if not response.is_success:
@@ -86,7 +87,7 @@ class RackRoom:
                 yield response, metrics
                 outcome = "ok"
         except httpx.TimeoutException:
-            raise GatewayError("RackRoom request timed out") from None
+            raise GatewayError("RackRoom request timed out", status=504) from None
         except httpx.RequestError:
             raise GatewayError("RackRoom connection failed") from None
         except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
@@ -107,28 +108,58 @@ class RackRoom:
         with self._request("GET", "models") as (response, _):
             return [item["id"] for item in json.loads(response.read())["data"]]
 
-    def chat(self, messages: list[dict], *, max_tokens: int = 512) -> str:
+    def chat(self, messages: list[dict], *, max_tokens: int = 512,
+             response_format: dict | None = None, timeout=None, temperature=None,
+             retry_format=True) -> str:
         payload = {"model": self.config.chat_model, "messages": messages,
                    "max_tokens": max_tokens}
-        with self._request("POST", "chat/completions", payload) as (response, metrics):
-            body = json.loads(response.read())
-            self._usage(body, metrics)
-            content = body["choices"][0]["message"]["content"]
-            if not isinstance(content, str):
-                raise ValueError
-            return content
+        if response_format is not None:
+            payload["response_format"] = response_format
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if self.config.disable_thinking:
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+        try:
+            with self._request("POST", "chat/completions", payload, timeout=timeout) as (response, metrics):
+                body = json.loads(response.read())
+                self._usage(body, metrics)
+                content = body["choices"][0]["message"]["content"]
+                if not isinstance(content, str):
+                    raise ValueError
+                return content
+        except GatewayError as exc:
+            if retry_format and response_format is not None and exc.status in (400, 422):
+                payload.pop("response_format", None)
+                with self._request("POST", "chat/completions", payload, timeout=timeout) as (response, metrics):
+                    body = json.loads(response.read())
+                    self._usage(body, metrics)
+                    content = body["choices"][0]["message"]["content"]
+                    if not isinstance(content, str):
+                        raise ValueError
+                    return content
+            raise
 
     def stream_chat(self, messages: list[dict], *, max_tokens: int = 512,
-                    include_usage: bool = False):
+                    include_usage: bool = False, response_format=None, temperature=None,
+                    timeout=None, check_deadline=None):
+        started = perf_counter()
         payload = {"model": self.config.chat_model, "messages": messages,
                    "max_tokens": max_tokens, "stream": True}
         if include_usage:
             payload["stream_options"] = {"include_usage": True}
-        with self._request("POST", "chat/completions", payload) as (response, metrics):
+        if response_format is not None:
+            payload["response_format"] = response_format
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if self.config.disable_thinking:
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+        with self._request("POST", "chat/completions", payload, timeout=timeout) as (response, metrics):
             if "text/event-stream" not in response.headers.get("Content-Type", "").lower():
                 raise GatewayError("RackRoom did not return an event stream")
             data = []
             for line in response.iter_lines():
+                if check_deadline is not None:
+                    check_deadline()
                 if line.startswith("data:"):
                     data.append(line[5:].lstrip(" "))
                 if line or not data:
@@ -144,14 +175,16 @@ class RackRoom:
                 for choice in body.get("choices", []):
                     text = choice.get("delta", {}).get("content")
                     if isinstance(text, str) and text:
+                        if "first_token_ms" not in metrics:
+                            metrics["first_token_ms"] = round((perf_counter() - started) * 1000, 1)
                         yield text
             raise GatewayError("RackRoom event stream ended before its completion marker")
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(self, texts: list[str], *, timeout=None) -> list[list[float]]:
         if not texts or any(not isinstance(t, str) or not t.strip() for t in texts):
             raise ValueError("Provide one or more nonempty texts")
         payload = {"model": self.config.embedding_model, "input": texts}
-        with self._request("POST", "embeddings", payload) as (response, metrics):
+        with self._request("POST", "embeddings", payload, timeout=timeout) as (response, metrics):
             body = json.loads(response.read())
             self._usage(body, metrics)
             items = sorted(body["data"], key=lambda item: item["index"])

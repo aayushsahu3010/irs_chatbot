@@ -18,6 +18,7 @@ class GatewayConfig:
     embedding_model: str = "bge-m3"
     timeout: float = 90
     allow_http: bool = False
+    disable_thinking: bool = False
 
     def __post_init__(self):
         url = urlsplit(self.base_url)
