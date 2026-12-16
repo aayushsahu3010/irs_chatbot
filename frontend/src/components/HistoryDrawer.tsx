@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import type { UiCopy } from "../i18n";
 import type { ConversationSummary } from "../types";
 import { CloseIcon, PlusIcon, TrashIcon } from "./Icons";
@@ -26,21 +26,46 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
   onDelete,
   onNewChat,
 }) => {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    closeRef.current?.focus();
+    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
+  }, [open]);
   if (!open) return null;
 
-  return (
-    <div className="cg-drawer-backdrop" onClick={onClose}>
+  const panel = (
       <aside
         className="cg-drawer"
         role="dialog"
+        aria-modal="true"
         aria-label={copy.historyTitle}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onClose();
+          }
+          if (event.key !== "Tab") return;
+          const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+          const first = buttons[0];
+          const last = buttons[buttons.length - 1];
+          if (event.shiftKey && event.target === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && event.target === last) {
+            event.preventDefault();
+            first?.focus();
+          }
+        }}
       >
         <div className="cg-drawer-header">
           <h2 className="cg-drawer-title">{copy.historyTitle}</h2>
           <button
             type="button"
             className="cg-drawer-close"
+            ref={closeRef}
             onClick={onClose}
             aria-label={copy.close}
           >
@@ -102,6 +127,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
           )}
         </div>
       </aside>
-    </div>
   );
+  return <div className="cg-drawer-backdrop" onClick={onClose}>{panel}</div>;
 };

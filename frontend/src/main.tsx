@@ -7,10 +7,9 @@ const rootEl = document.getElementById("chat-root");
 
 if (rootEl) {
   const parentOrigin = rootEl.dataset.parent || "";
-  const isEmbedded = rootEl.dataset.embedded === "true";
   createRoot(rootEl).render(
     <React.StrictMode>
-      <App parentOrigin={parentOrigin} isEmbedded={isEmbedded} />
+      <App parentOrigin={parentOrigin} voiceApproved={rootEl.dataset.voiceApproved === "true"} />
     </React.StrictMode>
   );
 }

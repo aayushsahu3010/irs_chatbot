@@ -21,6 +21,7 @@ class Settings:
     conversation_days: int = 7
     tokenizer_path: str = ""
     widget_origins: tuple[str, ...] = ()
+    widget_voice_enabled: bool = False
     rate_limit_per_minute: int = 30
     incoming_dir: Path | None = None
     worker_concurrency: int = 2
@@ -140,6 +141,7 @@ class Settings:
             conversation_days=days,
             tokenizer_path=env.get("DISASTER_TOKENIZER_PATH", ""),
             widget_origins=tuple(filter(None, (value.strip() for value in env.get("DISASTER_WIDGET_ORIGINS", "").split(",")))),
+            widget_voice_enabled=env.get("DISASTER_WIDGET_VOICE_ENABLED", "").lower() == "true",
             rate_limit_per_minute=max(0, int(env.get("DISASTER_RATE_LIMIT_PER_MINUTE", "30"))),
             incoming_dir=Path(env["DISASTER_INCOMING_DIR"]).resolve() if env.get("DISASTER_INCOMING_DIR") else None,
             worker_concurrency=max(1, min(8, int(env.get("DISASTER_WORKER_CONCURRENCY", "2")))),

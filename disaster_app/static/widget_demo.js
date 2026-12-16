@@ -50,8 +50,8 @@
       position: position,
       offsetX: 24,
       offsetY: 24,
-      open: true,
     });
+    window.DisasterChatbot?.open();
     setStatus("Reinitialized widget (" + position + ", " + theme + ").");
   });
 

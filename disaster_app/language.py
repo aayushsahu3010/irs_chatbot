@@ -23,7 +23,7 @@ EMERGENCY = re.compile(
 )
 FOLLOWUP = re.compile(
     r"\b(?:its|their|those|that|them|what about|isse|uske|iske|in hindi|in english|in hinglish)\b"
-    r"|इसके|उसके|इससे|उससे|हिंदी में|अंग्रेज़ी में", re.IGNORECASE
+    r"|^(?:aur\b|और\s+)|इसके|उसके|इससे|उससे|हिंदी में|अंग्रेज़ी में", re.IGNORECASE
 )
 LANGUAGE_SWITCH = {
     "hi": re.compile(r"\b(?:in hindi|hindi mein)\b|(?:हिंदी|हिन्दी) में", re.I),
@@ -89,6 +89,14 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
+def question_topics(question):
+    return [
+        topic for topic, aliases in ALIASES.items() if topic != "general"
+        and any(re.search(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", question, re.I)
+                for alias in aliases)
+    ]
+
+
 def language(text: str, preferred: str = "auto") -> str:
     if preferred not in LANGUAGES:
         raise ValueError("Invalid language mode")
@@ -114,11 +122,19 @@ def resolve_followup(question, previous, preferred):
     switch = next((code for code, pattern in LANGUAGE_SWITCH.items() if pattern.search(question)), None)
     if preferred == "auto" and switch:
         lang = switch
-    if previous and switch:
+    history = previous.splitlines()
+    for index in range(len(history) - 1, -1, -1):
+        if question_topics(history[index]):
+            history = history[index:]
+            break
+    context = "\n".join(history)
+    if context and switch:
         words = set(re.findall(r"[a-z]+", question.lower()))
         if words <= {"give", "the", "answer", "in", "hindi", "english", "hinglish", "roman",
                      "say", "it", "please", "mein", "batao", "tell", "me", "translate"}:
-            return previous, lang
-    if previous and FOLLOWUP.search(question):
-        return f"{previous}\n{question}", lang
+            return context, lang
+    if context and FOLLOWUP.search(question) and not question_topics(question):
+        if preferred == "auto" and switch is None and lang == "en":
+            lang = language(history[0])
+        return f"{context}\n{question}", lang
     return question, lang

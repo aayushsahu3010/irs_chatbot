@@ -18,7 +18,7 @@
 | `POST /api/admin/jobs/retry-failed` | Requeue a failed job (`version_id`) or all failed jobs. |
 | `POST /api/admin/test-chat` | Internal reviewer query console supporting `include_pending: true` for pre-approval testing. |
 | `GET /api/admin/analytics`, `GET /api/admin/provider` | Aggregate metrics or model discovery. |
-| `GET /widget.js`, `GET /widget/chat`, `GET /widget/demo` | Universal embeddable widget loader, CSP-restricted iframe endpoint, and portal integration demo. |
+| `GET /widget.js`, `GET /widget/chat`, `GET /widget/demo` | Universal embeddable widget loader, CSP-restricted iframe endpoint, and development-only integration fixture. |
 
 Admin endpoints require `Authorization: Bearer <admin token>`. Provider
 and database failures return 503. They are never represented as a factual

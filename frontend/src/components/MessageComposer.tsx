@@ -51,7 +51,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   const remaining = MAX_LENGTH - value.length;
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       if (canSend) {
         onSend();

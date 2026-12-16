@@ -9,21 +9,88 @@ test.beforeAll(() => {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 });
 
+test("floating panel stays compact, handles keyboard input, and opens fullscreen on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("http://127.0.0.1:5055/");
+  const host = page.locator("#cg-disaster-chatbot-host");
+  const launcher = host.locator("button.cg-launcher");
+  await expect(page.locator("body > :not(#cg-disaster-chatbot-host)")).toHaveCount(0);
+  await expect(page.getByText("Destroy Widget")).toHaveCount(0);
+  await expect(page.locator(".cg-shell")).toHaveCount(0);
+  await expect(host.locator(".cg-panel")).toHaveAttribute("aria-hidden", "true");
+  await expect(launcher).toHaveAttribute("aria-expanded", "false");
+  await launcher.click();
+  const frame = widgetFrame(page);
+  await expect(frame.getByRole("heading", { name: "CG Disaster Sahayak" })).toBeVisible();
+  const panel = host.locator(".cg-panel");
+  await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(440);
+  expect(Math.round((await panel.boundingBox())?.height ?? 0)).toBe(650);
+  await expect(host.locator("iframe")).not.toHaveAttribute("allow", /microphone/);
+  const history = frame.getByRole("button", { name: "Conversation history" });
+  await history.click();
+  const drawer = frame.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(history).toBeFocused();
+  const composer = frame.locator(".cg-composer-input");
+  await composer.focus();
+  await expect(composer).toHaveCSS("outline-style", "none");
+  await composer.fill("First line");
+  await composer.press("Shift+Enter");
+  await page.keyboard.type("Second line");
+  await expect(composer).toHaveValue("First line\nSecond line");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => Math.round((await panel.boundingBox())?.width ?? 0)).toBe(390);
+  await expect.poll(async () => Math.round((await panel.boundingBox())?.height ?? 0)).toBe(844);
+  await composer.press("Escape");
+  await expect(panel).toHaveAttribute("aria-hidden", "true");
+  await expect(launcher).toBeFocused();
+});
+
 function widgetFrame(page: Page): FrameLocator {
   return page.frameLocator("#cg-disaster-chatbot-host >> iframe.cg-iframe");
 }
 
-test("standalone interface: multilingual, markdown table, citations, feedback, and error handling", async ({
+test("authorized host can brand the welcome and choose its suggested questions", async ({ page }) => {
+  await page.goto("http://127.0.0.1:5055/widget/demo");
+  await expect(page.locator("#cg-disaster-chatbot-host >> button.cg-launcher")).toBeVisible();
+  await page.evaluate(() => {
+    const host = window as unknown as { DisasterChatbot: {
+      destroy: () => void;
+      init: (options: object) => void;
+    } };
+    host.DisasterChatbot.destroy();
+    host.DisasterChatbot.init({
+      title: "Department help",
+      welcomeMessage: "Ask about approved public guidance.",
+      suggestions: ["Where can I find flood preparedness guidance?"],
+      features: [],
+    });
+  });
+  await expect(page.locator("#cg-disaster-chatbot-host >> .cg-panel")).toHaveAttribute("aria-hidden", "true");
+  await page.locator("#cg-disaster-chatbot-host >> button.cg-launcher").click();
+  const frame = widgetFrame(page);
+  await expect(frame.getByRole("heading", { name: "Department help" })).toBeVisible();
+  await expect(frame.getByText("Ask about approved public guidance.")).toBeVisible();
+  await expect(frame.getByRole("button", { name: "Where can I find flood preparedness guidance?" })).toBeVisible();
+  await expect(frame.getByRole("button", { name: "Conversation history" })).toHaveCount(0);
+});
+
+test("embedded interface: multilingual, markdown table, citations, feedback, and error handling", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
 
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto("http://127.0.0.1:5055/");
+  await page.goto("http://127.0.0.1:5055/widget/demo");
+  await page.locator("#cg-disaster-chatbot-host >> button.cg-launcher").click();
+  const frame = widgetFrame(page);
 
-  await expect(page.getByRole("heading", { name: "CG Disaster Sahayak" })).toBeVisible();
-  await expect(page.getByRole("status", { name: "Service available" })).toBeVisible();
+  await expect(frame.getByRole("heading", { name: "CG Disaster Sahayak" })).toBeVisible();
+  await expect(frame.getByRole("status", { name: "Service available" })).toBeVisible();
 
   // Welcome categories wrapped without horizontal overflow
   const hasOverflow = await page.evaluate(
@@ -32,45 +99,45 @@ test("standalone interface: multilingual, markdown table, citations, feedback, a
   expect(hasOverflow).toBe(false);
 
   // Select Flood category -> shows flood suggestions
-  await page.getByRole("button", { name: "Flood", exact: true }).click();
+  await frame.getByRole("button", { name: "Flood", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "What do the approved flood preparedness documents say?" })
+    frame.getByRole("button", { name: "What do the approved flood preparedness documents say?" })
   ).toBeVisible();
 
   // Ask a question producing a Markdown table + citations
-  const textarea = page.locator("textarea.cg-composer-input");
+  const textarea = frame.locator("textarea.cg-composer-input");
   await textarea.fill("Show district shelter readiness table");
   await textarea.press("Enter");
 
-  await expect(page.locator(".cg-table-wrap table")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Sources \(1\)/i })).toBeVisible();
+  await expect(frame.locator(".cg-table-wrap table")).toBeVisible();
+  await expect(frame.getByRole("button", { name: /Sources \(1\)/i })).toBeVisible();
 
   // Expand collapsed citations and verify View Source link
-  await page.getByRole("button", { name: /Sources \(1\)/i }).click();
-  await page.getByRole("button", { name: /CG Flood Preparedness/i }).click();
-  const sourceLink = page.getByRole("link", { name: "View source" });
+  await frame.getByRole("button", { name: /Sources \(1\)/i }).click();
+  await frame.getByRole("button", { name: /CG Flood Preparedness/i }).click();
+  const sourceLink = frame.getByRole("link", { name: "View source" });
   await expect(sourceLink).toHaveAttribute("href", /\/sources\/.+/);
 
   // Copy & Helpful feedback
-  await page.getByRole("button", { name: "Helpful", exact: true }).click();
-  await expect(page.getByText("Feedback recorded")).toBeVisible();
+  await frame.getByRole("button", { name: "Helpful", exact: true }).click();
+  await expect(frame.getByText("Feedback recorded")).toBeVisible();
 
   await page.screenshot({
-    path: path.join(SCREENSHOT_DIR, "standalone-desktop-1366x768.png"),
+    path: path.join(SCREENSHOT_DIR, "widget-conversation-1366x768.png"),
   });
 
   // Language switch to Hindi preserves existing conversation & localizes UI
-  await page.locator("select.cg-lang-select").selectOption("hi");
-  await expect(page.getByText("स्रोत (1)")).toBeVisible();
-  await expect(page.locator(".cg-table-wrap table")).toBeVisible();
+  await frame.locator("select.cg-lang-select").selectOption("hi");
+  await expect(frame.getByText("स्रोत (1)")).toBeVisible();
+  await expect(frame.locator(".cg-table-wrap table")).toBeVisible();
 
   // Language switch to Hinglish
-  await page.locator("select.cg-lang-select").selectOption("hinglish");
-  await expect(page.getByText("Srot (Sources) (1)")).toBeVisible();
+  await frame.locator("select.cg-lang-select").selectOption("hinglish");
+  await expect(frame.getByText("Srot (Sources) (1)")).toBeVisible();
 
   // New conversation resets to localized welcome screen
-  await page.getByRole("button", { name: "Nayi baat-cheet" }).click();
-  await expect(page.getByRole("heading", { name: "Aaj main aapki kya madad kar sakta hoon?" })).toBeVisible();
+  await frame.getByRole("button", { name: "Nayi baat-cheet" }).click();
+  await expect(frame.getByRole("heading", { name: "Aaj main aapki kya madad kar sakta hoon?" })).toBeVisible();
 
   expect(errors).toEqual([]);
 });

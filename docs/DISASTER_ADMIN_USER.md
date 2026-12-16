@@ -4,7 +4,7 @@
 
 The chatbot uses a **centralized, preloaded departmental knowledge base**. Citizens never upload PDFs or documents to ask questions.
 
-Open the standalone chatbot (`/`) or the embedded floating widget on an authorized portal, select a language (`Auto`, `English`, `हिन्दी`, or `Hinglish`), optionally choose a disaster topic shortcut, and ask a question. Open numbered citations to inspect the approved source excerpt and original document. Conversations are scoped to the browser session; starting or clearing a conversation never modifies the centralized knowledge base.
+Open the floating widget on an authorized portal or the local launcher page (`/`). Select a language, optionally choose a disaster topic shortcut, and ask a question. Open numbered citations to inspect the approved source excerpt and original document. Conversations are scoped to the browser session. Starting or clearing a conversation leaves the centralized knowledge base intact.
 
 ## Centralized document directories
 

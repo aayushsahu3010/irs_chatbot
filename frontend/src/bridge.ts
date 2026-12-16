@@ -57,6 +57,14 @@ export function createHostBridge(parentOrigin: string, handlers: BridgeHandlers)
       if (typeof payload.theme === "string") {
         next.theme = payload.theme;
       }
+      const welcome = typeof payload.welcomeMessage === "string" ? payload.welcomeMessage.trim() : "";
+      if (welcome) next.welcome = { welcomeSubtext: welcome.slice(0, 240) };
+      if (Array.isArray(payload.suggestions)) {
+        next.suggestions = payload.suggestions
+          .filter((text): text is string => typeof text === "string" && Boolean(text.trim()))
+          .slice(0, 4)
+          .map((text) => ({ text: text.trim().slice(0, 160), hazard: null }));
+      }
       if (typeof payload.language === "string" && VALID_LANGUAGES.has(payload.language as LanguageCode)) {
         next.language = payload.language as LanguageCode;
       }
@@ -76,6 +84,9 @@ export function createHostBridge(parentOrigin: string, handlers: BridgeHandlers)
       }
       if (typeof payload.isMobile === "boolean") {
         next.isMobile = payload.isMobile;
+      }
+      if (typeof payload.expandable === "boolean") {
+        next.expandable = payload.expandable;
       }
       handlers.onInitConfig(next);
     } else if (data.type === "cg-widget:set-language") {

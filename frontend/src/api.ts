@@ -179,6 +179,7 @@ export async function sendChatQuery(params: SendChatParams): Promise<ChatApiResp
     answer: data.answer || "",
     sources: Array.isArray(data.sources) ? data.sources : [],
     answer_mode: data.answer_mode,
+    topic: data.topic,
     chart: data.chart,
   };
 }

@@ -17,12 +17,14 @@ interface ChatHeaderProps {
   logo: string;
   health: ServiceHealth;
   language: LanguageCode;
+  languages: LanguageCode[];
   onLanguageChange: (lang: LanguageCode) => void;
   onNewChat: () => void;
   showHistoryButton: boolean;
+  historyExpanded: boolean;
   onToggleHistory: () => void;
-  isEmbedded: boolean;
   isMobileHost?: boolean;
+  expandable?: boolean;
   isMaximized: boolean;
   onMinimize: () => void;
   onToggleMaximize: () => void;
@@ -36,12 +38,14 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   logo,
   health,
   language,
+  languages,
   onLanguageChange,
   onNewChat,
   showHistoryButton,
+  historyExpanded,
   onToggleHistory,
-  isEmbedded,
   isMobileHost = false,
+  expandable = true,
   isMaximized,
   onMinimize,
   onToggleMaximize,
@@ -91,7 +95,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             onChange={(e) => onLanguageChange(e.target.value as LanguageCode)}
             aria-label={copy.languageLabel}
           >
-            {(["auto", "en", "hi", "hinglish"] as LanguageCode[]).map((code) => (
+            {[...new Set([...languages, language])].map((code) => (
               <option key={code} value={code}>
                 {copy.languageOptions[code]}
               </option>
@@ -106,6 +110,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             onClick={onToggleHistory}
             title={copy.history}
             aria-label={copy.history}
+            aria-expanded={historyExpanded}
           >
             <HistoryIcon size={16} />
           </button>
@@ -120,9 +125,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         >
           <PlusIcon size={16} />
         </button>
-
-        {isEmbedded && (
-          <>
             <button
               type="button"
               className="cg-icon-btn"
@@ -132,7 +134,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             >
               <MinimizeIcon size={16} />
             </button>
-            {!isMobileHost && (
+            {!isMobileHost && expandable && (
               <button
                 type="button"
                 className="cg-icon-btn"
@@ -152,8 +154,6 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             >
               <CloseIcon size={16} />
             </button>
-          </>
-        )}
       </div>
     </header>
   );

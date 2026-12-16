@@ -6,12 +6,24 @@ from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 from zipfile import ZipFile
 
-from disaster_app.answers import answer, fuse, rerank, synthesize, validate_selection
+from disaster_app.answers import (
+    answer, expand_table_evidence, format_table_evidence, fuse, group_answer_points,
+    rerank, synthesize, validate_selection,
+)
 from disaster_app.ingestion import Block, blocks, chunks, validate
 from disaster_app.language import language, normalize, resolve_followup, variants
 
 
 class LanguageTests(unittest.TestCase):
+    def test_followup_uses_latest_named_topic(self):
+        history = ("What does the heat wave guide say?\nWhat about schools?\n"
+                   "What precautions does the lightning guide recommend outdoors?")
+        resolved, _ = resolve_followup("What about indoors?", history, "auto")
+        self.assertEqual(resolved, "What precautions does the lightning guide recommend outdoors?\n"
+                                   "What about indoors?")
+        switched, _ = resolve_followup("What about flooding and flood preparedness?", history, "auto")
+        self.assertEqual(switched, "What about flooding and flood preparedness?")
+
     def test_three_modes_and_expansion(self):
         self.assertEqual(language("baadh se kaise bache"), "hinglish")
         self.assertEqual(language("Flood राहत"), "hi")
@@ -116,6 +128,54 @@ class LocalStartupTests(unittest.TestCase):
 
 
 class AnswerTests(unittest.TestCase):
+    def test_structured_summary_accepts_inline_citations_and_checks_ordered_steps(self):
+        sources = [{"number": 1, "excerpt": "Open the kit, then check its contents."}]
+        self.provider.chat.side_effect = [
+            json.dumps({"ordered": True, "points": [
+                {"label": "Open the kit", "text": "Open the kit. [1]"},
+                {"label": "Check the contents", "text": "Check the contents. [1]"},
+            ]}),
+            '{"supported":true}',
+        ]
+        result = synthesize(self.provider, "How do I check the kit?", "en", sources)
+        self.assertTrue(result.startswith("1. **Open the kit**"))
+        self.assertIn("\n2. **Check the contents**", result)
+
+    def test_selecting_a_table_row_does_not_include_neighboring_rows(self):
+        row = dict(self.row, original_text=(
+            "Columns: Measure | Detail\n\n"
+            "Row 2 | Measure: Schedule | Detail: The training opens at 12:30.\n\n"
+            "Row 3 | Measure: Supplies | Detail: Training kits are in the office."
+        ))
+        first, second = expand_table_evidence([row])
+        raw = json.dumps({"evidence": [{"id": first["id"], "quote": "The training opens at 12:30."}]})
+        selected = validate_selection(raw, [first, second], [row["document_id"]])
+        self.assertEqual(selected[0][0]["version_id"], row["version_id"])
+        self.assertNotIn("Training kits", selected[0][1])
+
+    def test_long_bullet_list_keeps_all_cited_details_in_six_points(self):
+        details = [f"- **Measure {i}** — Detail {i}. [{i}]" for i in range(1, 10)]
+        grouped = group_answer_points(details)
+        self.assertEqual(sum(line.startswith("- ") for line in grouped.splitlines()), 6)
+        for i in range(1, 10):
+            self.assertIn(f"Detail {i}. [{i}]", grouped)
+
+    def test_two_column_table_renders_as_cited_bullets_with_values_intact(self):
+        source = (
+            "Columns: Measure | Details\n\n"
+            "Row 2 | Measure: Schedule | Details: Opens at 12:30.\n\n"
+            "Row 3 | Measure: Supplies | Details: 500 mL per kit."
+        )
+        self.assertEqual(format_table_evidence(source, 2),
+                         "- **Schedule** — Opens at 12:30. [2]\n- **Supplies** — 500 mL per kit. [2]")
+
+    def test_three_column_table_renders_labels_and_omits_storage_markers(self):
+        source = ("Columns: Colour | Trigger | Action\n\n"
+                  "Row 2 | Colour: Green | Trigger: Normal conditions. | Action: Continue the exercise.")
+        self.assertEqual(format_table_evidence(source, 1),
+                         "- **Green** — **Trigger** — Normal conditions.  \n"
+                         "  **Action** — Continue the exercise. [1]")
+
     def test_reranking_can_promote_a_passage_and_reject_unknown_ids(self):
         provider = Mock()
         candidates = [{"id": i, "title": "Fixture", "original_text": str(i)} for i in range(1, 6)]
@@ -203,7 +263,8 @@ class AnswerTests(unittest.TestCase):
                 {"id": 1, "quote": "crop damage: 99 households."},
             ]
         })
-        self.assertEqual(validate_selection(mixed_fabricated, [self.row], [self.doc]), [])
+        self.assertEqual(validate_selection(mixed_fabricated, [self.row], [self.doc]),
+                         [(self.row, self.row["original_text"])])
         hi_row = {
             **self.row,
             "id": 2,
@@ -246,6 +307,18 @@ class AnswerTests(unittest.TestCase):
         ]
         self.assertIsNone(synthesize(self.provider, "Where?", "en", sources))
 
+    def test_refinement_revises_a_rejected_draft_and_checks_it_again(self):
+        sources = [{"number": 1, "excerpt": "The exercise was held in Raipur."}]
+        self.provider.chat.side_effect = [
+            '{"answer":"The exercise was held in Bilaspur. [1]"}',
+            '{"supported":false,"reason":"The source names Raipur."}',
+            '{"answer":"The exercise was held in Raipur. [1]"}',
+            '{"supported":true}',
+        ]
+        self.assertEqual(synthesize(self.provider, "Where was the exercise?", "en", sources),
+                         "The exercise was held in Raipur. [1]")
+        self.assertEqual(self.provider.chat.call_count, 4)
+
 
 class WebTests(unittest.TestCase):
     def test_route_authorization_and_errors(self):
@@ -253,7 +326,13 @@ class WebTests(unittest.TestCase):
 
         settings = SimpleNamespace(admin_token="example-test-only", max_upload=65536)
         client = create_app(settings, Mock(), Mock()).test_client()
-        self.assertEqual(client.get("/").status_code, 200)
+        public_page = client.get("/")
+        self.assertEqual(public_page.status_code, 200)
+        self.assertIn(b'src="/widget.js"', public_page.data)
+        self.assertNotIn(b"Destroy Widget", public_page.data)
+        self.assertEqual(client.get("/widget/demo").status_code, 404)
+        self.assertEqual(client.get("/static/widget_demo.js").status_code, 404)
+        self.assertEqual(client.get("/static/widget_demo.css").status_code, 404)
         self.assertEqual(client.get("/api/admin/documents").status_code, 401)
         self.assertEqual(client.post("/api/chat", json={"question": "", "language": "en"}).status_code, 400)
         self.assertEqual(client.post("/api/feedback", json={"rating": True}).status_code, 400)

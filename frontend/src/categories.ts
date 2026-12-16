@@ -136,14 +136,17 @@ export const DISASTER_CATEGORIES: CategoryDefinition[] = [
       en: [
         "What guidance is provided for lightning safety?",
         "Which places should be avoided outdoors during lightning?",
+        "What does the lightning guide recommend for people indoors?",
       ],
       hi: [
         "वज्रपात और आकाशीय बिजली से बचाव के लिए क्या दिशानिर्देश हैं?",
         "बिजली चमकने पर खुले में किन स्थानों से दूर रहना चाहिए?",
+        "वज्रपात के दौरान घर के अंदर क्या सावधानियाँ बरतनी चाहिए?",
       ],
       hinglish: [
         "Bijli girne par documents mein kya guidance hai?",
         "Vajrapat se bachne ke liye khule maidan mein kya savdhani rakhein?",
+        "Bijli girne ke dauran ghar ke andar kya savdhani rakhein?",
       ],
     },
   },
@@ -251,45 +254,16 @@ export function getCategoryById(id: CategoryId | null): CategoryDefinition | und
 }
 
 export function getFollowUpSuggestions(
-  lang: LanguageCode,
-  activeHazard: ApiHazard | null,
-  status: string
-): Array<{ label: string; query: string; hazard: ApiHazard | null }> {
-  const ui = resolveUiLanguage(lang);
-  if (status !== "answered") {
-    if (ui === "hi") {
-      return [
-        { label: "बाढ़ तैयारी मार्गदर्शन", query: "बाढ़ से बचाव के लिए स्वीकृत दस्तावेज़ क्या कहते हैं?", hazard: "flood" },
-        { label: "लू से बचाव के उपाय", query: "लू से बचाव के लिए स्वीकृत दस्तावेज़ क्या कहते हैं?", hazard: "heat-wave" },
-      ];
-    }
-    if (ui === "hinglish") {
-      return [
-        { label: "Baadh taiyari guidance", query: "Baadh se bachav ke liye manzoor documents kya kehte hain?", hazard: "flood" },
-        { label: "Loo se bachav upay", query: "Loo se bachav ke liye documents mein kya guidance hai?", hazard: "heat-wave" },
-      ];
-    }
-    return [
-      { label: "Flood preparedness guidance", query: "What do the approved flood preparedness documents say?", hazard: "flood" },
-      { label: "Heat wave safety precautions", query: "What precautions are recommended during a heat wave?", hazard: "heat-wave" },
-    ];
-  }
-
-  if (ui === "hi") {
-    return [
-      { label: "सुरक्षा सावधानियाँ विस्तार से", query: "इस विषय में प्रमुख सुरक्षा सावधानियाँ क्या हैं?", hazard: activeHazard },
-      { label: "अंग्रेज़ी में उत्तर दें", query: "Give the answer in English.", hazard: activeHazard },
-    ];
-  }
-  if (ui === "hinglish") {
-    return [
-      { label: "Mukhya suraksha savdhaniyan", query: "Is vishay mein mukhya suraksha savdhaniyan kya hain?", hazard: activeHazard },
-      { label: "Hindi mein batayein", query: "Give the answer in Hindi.", hazard: activeHazard },
-    ];
-  }
-  const hazardText = activeHazard ? activeHazard.replace("-", " ") : "this topic";
-  return [
-    { label: "Key safety steps", query: `What are the key safety steps for ${hazardText}?`, hazard: activeHazard },
-    { label: "Answer in Hindi", query: "Give the answer in Hindi.", hazard: activeHazard },
-  ];
+  language: LanguageCode,
+  topic: ApiHazard | null | undefined,
+  question: string,
+): Array<{ label: string; query: string; hazard: ApiHazard }> {
+  if (!topic) return [];
+  const category = DISASTER_CATEGORIES.find((item) => item.apiHazard === topic);
+  if (!category) return [];
+  const normalize = (text: string) => text.trim().toLocaleLowerCase().replace(/[??.!]+$/u, "");
+  return category.prompts[resolveUiLanguage(language)]
+    .filter((query) => normalize(query) !== normalize(question))
+    .slice(0, 2)
+    .map((query) => ({ label: query, query, hazard: topic }));
 }

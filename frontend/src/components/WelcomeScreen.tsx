@@ -1,19 +1,19 @@
 import React from "react";
 import {
   DEFAULT_SUGGESTIONS,
-  DISASTER_CATEGORIES,
-  getCategoryById,
+  type CategoryDefinition,
 } from "../categories";
 import { resolveUiLanguage, type UiCopy } from "../i18n";
 import type { ApiHazard, CategoryId, LanguageCode } from "../types";
-import { CategoryIcon, EmblemIcon } from "./Icons";
+import { CategoryIcon } from "./Icons";
 
 interface WelcomeScreenProps {
   language: LanguageCode;
   copy: UiCopy;
   selectedCategory: CategoryId | null;
   showCategories: boolean;
-  hasSnakebiteDocs: boolean;
+  topics: CategoryDefinition[];
+  configuredSuggestions?: Array<{ text: string; hazard: ApiHazard | null }>;
   onSelectCategory: (category: CategoryId | null) => void;
   onAskQuestion: (question: string, hazard: ApiHazard | null) => void;
 }
@@ -23,26 +23,26 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   copy,
   selectedCategory,
   showCategories,
-  hasSnakebiteDocs,
+  topics,
+  configuredSuggestions,
   onSelectCategory,
   onAskQuestion,
 }) => {
   const uiLang = resolveUiLanguage(language);
-  const activeCat = getCategoryById(selectedCategory);
+  const activeCat = topics.find((topic) => topic.id === selectedCategory);
 
   const suggestions = activeCat
     ? activeCat.prompts[uiLang].map((text) => ({
         text,
         hazard: activeCat.apiHazard,
       }))
-    : DEFAULT_SUGGESTIONS[language];
+    : (configuredSuggestions ?? DEFAULT_SUGGESTIONS[language])
+        .filter((item) => item.hazard === null || topics.some((topic) => topic.apiHazard === item.hazard))
+        .slice(0, 3);
 
   return (
     <section className="cg-welcome" aria-label={copy.welcomeHeading}>
       <div className="cg-welcome-intro">
-        <div className="cg-welcome-badge" aria-hidden="true">
-          <EmblemIcon size={20} />
-        </div>
         <div className="cg-welcome-text">
           <h2 className="cg-welcome-heading">{copy.welcomeHeading}</h2>
           <p className="cg-welcome-sub">{copy.welcomeSubtext}</p>
@@ -50,7 +50,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </div>
       </div>
 
-      {showCategories && (
+      {showCategories && topics.length > 0 && (
         <div className="cg-welcome-section">
           <div className="cg-section-header">
             <span className="cg-section-label">{copy.categoriesHeading}</span>
@@ -65,7 +65,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             )}
           </div>
           <div className="cg-category-grid" role="group" aria-label={copy.categoriesHeading}>
-            {DISASTER_CATEGORIES.map((cat) => {
+            {topics.map((cat) => {
               const isSelected = selectedCategory === cat.id;
               return (
                 <button
@@ -81,18 +81,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               );
             })}
           </div>
-          {selectedCategory === "snakebite" && (
-            <p className="cg-category-hint">
-              {hasSnakebiteDocs ? copy.snakebiteAvailableNote : copy.snakebiteUnavailableNote}
-            </p>
-          )}
-          {selectedCategory === "incident-info" && (
-            <p className="cg-category-hint">{copy.incidentInfoNote}</p>
-          )}
         </div>
       )}
 
-      <div className="cg-welcome-section">
+      {suggestions.length > 0 && <div className="cg-welcome-section">
         <span className="cg-section-label">{copy.suggestedHeading}</span>
         <div className="cg-suggestions-list">
           {suggestions.map((item) => (
@@ -106,7 +98,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             </button>
           ))}
         </div>
-      </div>
+      </div>}
     </section>
   );
 };

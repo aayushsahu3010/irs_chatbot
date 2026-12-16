@@ -65,7 +65,7 @@
   }
 
   function parseFeatures(raw) {
-    var all = ["voice", "tts", "feedback", "citations", "categories", "history"];
+    var all = ["tts", "feedback", "citations", "categories", "history"];
     if (!raw) return all;
     var list = Array.isArray(raw) ? raw : String(raw).split(",");
     var out = [];
@@ -109,7 +109,9 @@
       offsetX: d.offsetX,
       offsetY: d.offsetY,
       width: d.width,
-      open: d.open === "true",
+      height: d.height,
+      expandable: d.expandable,
+      welcomeMessage: d.welcomeMessage,
       tenant: d.tenant || d.siteId,
       features: d.features,
       tooltip: d.tooltip,
@@ -137,8 +139,13 @@
       position: pos,
       offsetX: clampInt(merged.offsetX, 20, 0, 200),
       offsetY: clampInt(merged.offsetY, 20, 0, 200),
-      width: clampInt(merged.width, 430, 360, 520),
-      open: Boolean(merged.open),
+      width: clampInt(merged.width, 440, 400, 460),
+      height: clampInt(merged.height, 650, 600, 720),
+      expandable: merged.expandable !== false && merged.expandable !== "false",
+      welcomeMessage: typeof merged.welcomeMessage === "string" ? merged.welcomeMessage.trim().slice(0, 240) : "",
+      suggestions: Array.isArray(merged.suggestions) ? merged.suggestions
+        .filter(function (text) { return typeof text === "string" && text.trim(); })
+        .slice(0, 4).map(function (text) { return text.trim().slice(0, 160); }) : undefined,
       tenant: tenant,
       features: parseFeatures(merged.features),
       tooltip: typeof merged.tooltip === "string" ? merged.tooltip.trim().slice(0, 80) : DEFAULT_TOOLTIP,
@@ -159,7 +166,7 @@
 
     if (isClose) {
       var p1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      p1.setAttribute("d", "M6 9l6 6 6-6");
+      p1.setAttribute("d", "M6 6l12 12M18 6L6 18");
       svg.appendChild(p1);
     } else {
       var bubble = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -186,6 +193,7 @@
       "  --cg-offset-x: " + cfg.offsetX + "px;",
       "  --cg-offset-y: " + cfg.offsetY + "px;",
       "  --cg-width: " + cfg.width + "px;",
+      "  --cg-height: " + cfg.height + "px;",
       "}",
       ".cg-root * { box-sizing: border-box; }",
       ".cg-launcher-wrap {",
@@ -254,8 +262,8 @@
       "  z-index: 2147482999;",
       "  bottom: calc(var(--cg-offset-y) + 72px + env(safe-area-inset-bottom, 0px));",
       "  " + sideProp + ": calc(var(--cg-offset-x) + " + sideInset + ");",
-      "  width: min(var(--cg-width), calc(100vw - 24px));",
-      "  height: min(640px, calc(100dvh - var(--cg-offset-y) - 92px));",
+      "  width: min(var(--cg-width), calc(100vw - var(--cg-offset-x) - 24px));",
+      "  height: min(var(--cg-height), calc(100dvh - var(--cg-offset-y) - 92px - env(safe-area-inset-bottom, 0px)));",
       "  max-height: calc(100dvh - 24px);",
       "  border-radius: 16px;",
       "  background: #FFFFFF;",
@@ -277,8 +285,8 @@
       "  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s, width 200ms ease, height 200ms ease;",
       "}",
       ".cg-panel.cg-panel--maximized {",
-      "  width: min(720px, calc(100vw - 32px));",
-      "  height: min(780px, calc(100dvh - var(--cg-offset-y) - 92px));",
+      "  width: min(720px, calc(100vw - var(--cg-offset-x) - 24px));",
+      "  height: min(780px, calc(100dvh - var(--cg-offset-y) - 92px - env(safe-area-inset-bottom, 0px)));",
       "}",
       ".cg-iframe {",
       "  display: block;",
@@ -351,11 +359,12 @@
     state.panel.classList.toggle("cg-panel--open", state.open);
     state.panel.classList.toggle("cg-panel--maximized", state.maximized && !isMobileViewport());
     state.panel.setAttribute("aria-hidden", state.open ? "false" : "true");
+    state.panel.inert = !state.open;
     state.launcherWrap.classList.toggle("cg-open", state.open);
     state.launcher.setAttribute("aria-expanded", state.open ? "true" : "false");
     state.launcher.setAttribute(
       "aria-label",
-      state.open ? "Minimize " + state.config.title : "Open " + state.config.title
+      state.open ? "Close " + state.config.title : "Open " + state.config.title
     );
     state.launcher.replaceChildren(createLauncherSvg(state.open));
     updateBodyScrollLock();
@@ -376,6 +385,9 @@
       language: state.config.language,
       tenant: state.config.tenant,
       features: state.config.features,
+      welcomeMessage: state.config.welcomeMessage,
+      suggestions: state.config.suggestions,
+      expandable: state.config.expandable,
       maximized: state.maximized,
       open: state.open,
       isMobile: isMobileViewport(),
@@ -481,7 +493,7 @@
     iframe.style.display = "block";
     iframe.src = cfg.widgetOrigin + "/widget/chat?parent=" + encodeURIComponent(window.location.origin);
     if (cfg.features.indexOf("voice") !== -1) {
-      iframe.setAttribute("allow", "microphone 'self'");
+      iframe.setAttribute("allow", "microphone 'src'");
     }
     if (cfg.widgetOrigin !== window.location.origin) {
       iframe.setAttribute(
@@ -531,7 +543,7 @@
       iframe: iframe,
       launcherWrap: launcherWrap,
       launcher: launcher,
-      open: cfg.open,
+      open: false,
       maximized: false,
       ready: false,
       pendingLanguage: null,
@@ -582,7 +594,7 @@
       return api;
     },
     maximize: function () {
-      if (!state) return api;
+      if (!state || !state.config.expandable) return api;
       state.maximized = true;
       syncUi();
       sendInitConfig();

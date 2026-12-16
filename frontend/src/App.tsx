@@ -11,14 +11,15 @@ import {
   submitFeedback,
 } from "./api";
 import { createHostBridge } from "./bridge";
-import { getCategoryById } from "./categories";
+import { DISASTER_CATEGORIES, getCategoryById } from "./categories";
+import { DEPARTMENT_CONFIG, type DepartmentConfig } from "./departmentConfig";
 import { ChatHeader } from "./components/ChatHeader";
 import { HistoryDrawer } from "./components/HistoryDrawer";
 import { MessageBubble } from "./components/MessageBubble";
 import { MessageComposer } from "./components/MessageComposer";
 import { WelcomeScreen } from "./components/WelcomeScreen";
 import { getUiCopy, resolveUiLanguage } from "./i18n";
-import { applyThemeVariables, DEFAULT_THEME_COLOR } from "./theme";
+import { applyThemeVariables } from "./theme";
 import type {
   ApiHazard,
   CategoryId,
@@ -28,7 +29,6 @@ import type {
   LanguageCode,
   ServiceHealth,
   WidgetConfig,
-  WidgetFeature,
 } from "./types";
 import {
   isTtsSupported,
@@ -41,17 +41,9 @@ import {
 
 interface AppProps {
   parentOrigin: string;
-  isEmbedded: boolean;
+  voiceApproved: boolean;
+  department?: DepartmentConfig;
 }
-
-const DEFAULT_FEATURES: WidgetFeature[] = [
-  "voice",
-  "tts",
-  "feedback",
-  "citations",
-  "categories",
-  "history",
-];
 
 function makeId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -60,19 +52,19 @@ function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
-  const [config, setConfig] = useState<WidgetConfig>({
-    title: "CG Disaster Sahayak",
-    subtitle: "Chhattisgarh Disaster Management",
-    logo: "",
-    theme: DEFAULT_THEME_COLOR,
-    language: "auto",
+export const App: React.FC<AppProps> = ({ parentOrigin, voiceApproved, department = DEPARTMENT_CONFIG }) => {
+  const [config, setConfig] = useState<WidgetConfig>(() => ({
+    title: department.title,
+    subtitle: department.subtitle,
+    logo: department.logo,
+    theme: department.theme,
+    language: department.languages[0] ?? "auto",
     tenant: "",
-    features: DEFAULT_FEATURES,
+    features: department.features,
     maximized: false,
-    open: !isEmbedded,
+    open: false,
     isMobile: false,
-  });
+  }));
 
   const [health, setHealth] = useState<ServiceHealth>("checking");
   const [documents, setDocuments] = useState<DocumentCatalogItem[]>([]);
@@ -83,7 +75,6 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
   const [statelessMode, setStatelessMode] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
-
   const [isListening, setIsListening] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
@@ -94,16 +85,22 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const bridgeRef = useRef<ReturnType<typeof createHostBridge> | null>(null);
 
-  const copy = useMemo(() => getUiCopy(config.language), [config.language]);
   const uiLang = useMemo(() => resolveUiLanguage(config.language), [config.language]);
+  const copy = useMemo(() => ({ ...getUiCopy(config.language), ...department.copy?.[uiLang], ...config.welcome }),
+    [config.language, config.welcome, department, uiLang]);
   const featureSet = useMemo(() => new Set(config.features), [config.features]);
   const voiceSupported = useMemo(() => isVoiceRecognitionSupported(), []);
   const ttsSupported = useMemo(() => isTtsSupported(), []);
 
-  const hasSnakebiteDocs = useMemo(
-    () => documents.some((doc) => doc.hazard === "snakebite"),
-    [documents]
-  );
+  const availableTopics = useMemo(() => {
+    const hazards = new Set(documents.map((doc) => doc.hazard));
+    return DISASTER_CATEGORIES.filter((category) =>
+      (!department.topics || department.topics.includes(category.id)) &&
+      (category.apiHazard ? hazards.has(category.apiHazard)
+        || (category.id === "lightning" && hazards.has("thunderstorm"))
+        : category.id === "safety-guidelines" && hazards.has("general"))
+    );
+  }, [documents, department]);
 
   const isLoading = useMemo(
     () => turns.some((turn) => turn.status === "pending"),
@@ -120,6 +117,16 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
   }, [config.theme]);
 
   useEffect(() => {
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && config.open) {
+        bridgeRef.current?.requestClose();
+      }
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [config.open]);
+
+  useEffect(() => {
     document.documentElement.lang =
       uiLang === "hi" ? "hi" : uiLang === "hinglish" ? "hi-Latn" : "en";
   }, [uiLang]);
@@ -130,7 +137,7 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
         setConfig((prev) => ({
           ...prev,
           ...next,
-          features: next.features && next.features.length > 0 ? next.features : prev.features,
+          features: next.features ?? prev.features,
         }));
       },
       onSetLanguage: (lang) => {
@@ -438,6 +445,7 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
   };
 
   const handleToggleVoice = () => {
+    if (!voiceApproved || !featureSet.has("voice")) return;
     if (!voiceSupported) {
       setVoiceNotice(copy.micUnavailable);
       return;
@@ -478,27 +486,27 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
     }
   };
 
-  const shellClass = isEmbedded ? "cg-shell cg-shell--embedded" : "cg-shell cg-shell--standalone";
-  const wrapperClass = isEmbedded ? "cg-viewport cg-viewport--embedded" : "cg-viewport cg-viewport--standalone";
-
   return (
-    <div className={wrapperClass}>
-      <div className={shellClass} role="application" aria-label={config.title}>
+    <div className="cg-viewport cg-viewport--embedded">
+      <section className="cg-shell cg-shell--embedded" aria-label={config.title}>
+        <div className="cg-workspace">
         <ChatHeader
           title={config.title || copy.defaultTitle}
           subtitle={config.subtitle || copy.defaultSubtitle}
           logo={config.logo}
           health={health}
           language={config.language}
+          languages={department.languages}
           onLanguageChange={(lang) => setConfig((prev) => ({ ...prev, language: lang }))}
           onNewChat={handleNewChat}
           showHistoryButton={featureSet.has("history")}
           onToggleHistory={() => {
             refreshHistory();
-            setHistoryOpen((v) => !v);
+            setHistoryOpen((value) => !value);
           }}
-          isEmbedded={isEmbedded}
+          historyExpanded={historyOpen}
           isMobileHost={Boolean(config.isMobile)}
+          expandable={config.expandable}
           isMaximized={config.maximized}
           onMinimize={() => bridgeRef.current?.requestMinimize()}
           onToggleMaximize={() =>
@@ -517,7 +525,8 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
               copy={copy}
               selectedCategory={selectedCategory}
               showCategories={featureSet.has("categories")}
-              hasSnakebiteDocs={hasSnakebiteDocs}
+              topics={availableTopics}
+              configuredSuggestions={config.suggestions ?? department.suggestions?.[config.language]}
               onSelectCategory={setSelectedCategory}
               onAskQuestion={(q, hazard) => handleSendText(q, hazard)}
             />
@@ -554,7 +563,7 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
           isLoading={isLoading}
           activeCategoryLabel={activeCategoryObj ? activeCategoryObj.labels[uiLang] : null}
           onClearCategory={() => setSelectedCategory(null)}
-          voiceFeatureEnabled={featureSet.has("voice")}
+          voiceFeatureEnabled={voiceApproved && featureSet.has("voice")}
           voiceSupported={voiceSupported}
           isListening={isListening}
           voiceNotice={voiceNotice}
@@ -562,6 +571,7 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
           inputRef={inputRef}
           copy={copy}
         />
+        </div>
 
         <HistoryDrawer
           open={historyOpen}
@@ -574,7 +584,7 @@ export const App: React.FC<AppProps> = ({ parentOrigin, isEmbedded }) => {
           onDelete={handleDeleteConversation}
           onNewChat={handleNewChat}
         />
-      </div>
+      </section>
     </div>
   );
 };

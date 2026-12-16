@@ -53,7 +53,8 @@ export interface ChatApiResponse {
   language: ResolvedLanguage;
   answer: string;
   sources: SourceCitation[];
-  answer_mode?: "validated_summary" | "verbatim";
+  answer_mode?: "refined" | "validated_summary" | "verbatim" | "related_excerpts";
+  topic?: ApiHazard | null;
   chart?: ChartPayload;
   error?: string;
   retry_after?: number;
@@ -113,4 +114,7 @@ export interface WidgetConfig {
   maximized: boolean;
   open: boolean;
   isMobile?: boolean;
+  expandable?: boolean;
+  welcome?: { welcomeHeading?: string; welcomeSubtext?: string };
+  suggestions?: Array<{ text: string; hazard: null }>;
 }

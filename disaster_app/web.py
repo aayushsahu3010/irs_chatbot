@@ -125,6 +125,10 @@ def create_app(settings=None, store=None, provider=None):
     def authorize_admin():
         g.request_id = uuid4().hex
         g.started = time.monotonic()
+        if (request.endpoint == "static"
+                and request.view_args["filename"] in {"widget_demo.css", "widget_demo.js"}
+                and not getattr(settings, "development", False)):
+            abort(404)
         if request.path.startswith("/api/admin/") and not admin():
             abort(401)
         uses_session = request.path.startswith("/api/conversations") or request.path == "/api/chat"
@@ -160,6 +164,8 @@ def create_app(settings=None, store=None, provider=None):
         )
         if not ancestor:
             response.headers["X-Frame-Options"] = "DENY"
+        elif not getattr(settings, "widget_voice_enabled", False):
+            response.headers["Permissions-Policy"] = "microphone=()"
         if request.path == "/widget.js":
             response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
             response.headers["Cache-Control"] = "public, max-age=300"
@@ -189,19 +195,19 @@ def create_app(settings=None, store=None, provider=None):
             return {"error": error.name}, error.code
         return error
 
-    @app.get("/")
-    def index():
-        if bundle.is_file():
-            return render_template("chat_ui.html")
-        return render_template("index.html", hazards=ALIASES)
-
     @app.get("/widget.js")
     def widget_loader():
         return app.send_static_file("widget.js")
 
+    @app.get("/")
+    def widget_host():
+        return render_template("widget_host.html")
+
     @app.get("/widget/demo")
     def widget_demo():
-        return render_template("widget_demo.html", development=getattr(settings, "development", False))
+        if not getattr(settings, "development", False):
+            abort(404)
+        return render_template("widget_demo.html", development=True)
 
     @app.get("/widget/chat")
     def embedded_chat():
@@ -216,7 +222,8 @@ def create_app(settings=None, store=None, provider=None):
         if not valid_origin(parent):
             abort(403)
         g.widget_parent = parent
-        return render_template("chat_ui.html", parent_origin=parent)
+        return render_template("chat_ui.html", parent_origin=parent,
+                               voice_enabled=getattr(settings, "widget_voice_enabled", False))
 
     @app.get("/admin")
     def dashboard():

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getFollowUpSuggestions } from "../categories";
@@ -9,6 +9,7 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   CopyIcon,
+  EmblemIcon,
   RefreshIcon,
   ThumbDownIcon,
   ThumbUpIcon,
@@ -77,6 +78,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [highlightedSource, setHighlightedSource] = useState<number | null>(null);
+  const renderedAnswer = useRef<HTMLDivElement>(null);
 
   const response = turn.response;
   const answerText = response?.answer || "";
@@ -140,8 +142,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   })();
 
   const followUps =
-    isLatest && turn.status === "done" && response
-      ? getFollowUpSuggestions(language, turn.hazard, response.status)
+    isLatest && turn.status === "done" && response?.status === "answered" && response.sources.length
+      ? getFollowUpSuggestions(response.language, response.topic, turn.question)
       : [];
 
   return (
@@ -151,6 +153,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
       </div>
 
       <div className="cg-msg cg-msg--assistant">
+        <span className="cg-assistant-mark" aria-hidden="true"><EmblemIcon size={17} /></span>
         {turn.status === "pending" && (
           <div className="cg-bubble cg-bubble--assistant cg-bubble--loading" role="status" aria-live="polite">
             <span className="cg-typing-dots" aria-hidden="true">
@@ -186,11 +189,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               </div>
             )}
 
-            {response.answer_mode === "verbatim" && response.sources.length > 0 && (
+            {(response.answer_mode === "verbatim" || response.answer_mode === "related_excerpts") && response.sources.length > 0 && (
               <div className="cg-mode-pill">{copy.verbatimNotice}</div>
             )}
 
-            <div className="cg-markdown">
+            <div className="cg-markdown" ref={renderedAnswer}>
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
@@ -237,7 +240,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 <button
                   type="button"
                   className={`cg-action-btn ${isSpeakingThis ? "cg-action-btn--active" : ""}`}
-                  onClick={() => onToggleSpeak(turn.id, answerText, answerLang)}
+                  onClick={() => onToggleSpeak(turn.id, renderedAnswer.current?.innerText ?? "", answerLang)}
                 >
                   <VolumeIcon size={13} />
                   <span>{isSpeakingThis ? copy.stopListening : copy.listen}</span>
