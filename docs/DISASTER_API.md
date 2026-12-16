@@ -13,7 +13,12 @@
 | `GET /api/admin/documents/<version UUID>/review` | Review up to 100 indexed passages. |
 | `PATCH /api/admin/documents/<version UUID>` | Update title, hazard, authority and review notes before initial publication. |
 | `POST /api/admin/documents/<version UUID>/<action>` | `approve`, `reject`, `withdraw`, `retry`, or `reindex` when valid for the version state. |
+| `GET /api/admin/jobs` | Job queue counts, version counts, passage totals, and recent job stages. |
+| `POST /api/admin/reconcile` | Trigger incremental reconciliation of the configured `incoming/` directory. |
+| `POST /api/admin/jobs/retry-failed` | Requeue a failed job (`version_id`) or all failed jobs. |
+| `POST /api/admin/test-chat` | Internal reviewer query console supporting `include_pending: true` for pre-approval testing. |
 | `GET /api/admin/analytics`, `GET /api/admin/provider` | Aggregate metrics or model discovery. |
+| `GET /widget.js`, `GET /widget/chat`, `GET /widget/demo` | Universal embeddable widget loader, CSP-restricted iframe endpoint, and portal integration demo. |
 
 Admin endpoints require `Authorization: Bearer <admin token>`. Provider
 and database failures return 503. They are never represented as a factual
