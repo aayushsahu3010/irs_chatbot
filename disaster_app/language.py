@@ -10,6 +10,7 @@ ALIASES = {
     "thunderstorm": ("thunderstorm", "आंधी", "आँधी", "aandhi"),
     "lightning": ("lightning", "वज्रपात", "आकाशीय बिजली", "vajrapat", "bijli girna", "bijli girne"),
     "snakebite": ("snakebite", "सर्पदंश", "snake bite", "साँप का काटना", "saap kaat"),
+    "general": ("safety guidelines", "preparedness", "disaster safety", "आपदा सुरक्षा", "बचाव"),
 }
 ROMAN_HINDI = {"kya", "kaise", "kitna", "kitne", "hai", "hain", "mein", "kab", "batao",
                "baadh", "sookha", "aandhi", "vajrapat", "isse", "bachne", "chahiye"}
@@ -26,6 +27,25 @@ LANGUAGE_SWITCH = {
     "en": re.compile(r"\b(?:in english|english mein)\b|अंग्रेज़ी में", re.I),
     "hinglish": re.compile(r"\b(?:in hinglish|hinglish mein|roman hindi)\b|हिंग्लिश में", re.I),
 }
+
+
+def search_intent(question, hazard=None):
+    """Clarify common hazard wording while preserving the user's language choice."""
+    if hazard == "lightning" or (
+        hazard is None and re.search(r"\b(?:prevent|avoid|survive)\s+lighting\b", question, re.I)
+    ):
+        question = re.sub(r"\blighting\b", "lightning", question, flags=re.I)
+    if re.fullmatch(r"how\s+to\s+prevent\s+lightning[?\s]*", question, re.I):
+        question = "What precautions does the approved lightning guide recommend?"
+    question = re.sub(
+        r"^(?:heat\s*wave|loo)\s+(?:ke\s+(?:time|samay)|mein)\s+"
+        r"bah[ae]r\s+kaam\s+karne\s+wal\w*\s+ke\s+liye\s+kya\s+"
+        r"(?:precautions|savdhani)(?:\s+bataye\s+gaye\s+hain)?[?\s]*$",
+        "What heat wave precautions does the approved guide recommend for outdoor workers?",
+        question, flags=re.I,
+    )
+    question = re.sub(r"\bbah[ae]r\s+kaam\s+karne\s+wal\w*\b", "outdoor workers", question, flags=re.I)
+    return question
 
 
 def normalize(text: str) -> str:

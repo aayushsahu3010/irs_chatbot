@@ -1,21 +1,17 @@
 """Supervise native development services from a single terminal."""
 
 import logging
-import os
 import socket
 import subprocess
 import sys
 import time
 from contextlib import ExitStack
-from pathlib import Path
-from urllib.parse import urlsplit
 
 import httpx
 from psycopg import Error, connect
 from psycopg.conninfo import conninfo_to_dict
 
 from .storage import Store
-from .vector_store import VectorStoreError
 
 logger = logging.getLogger(__name__)
 
@@ -54,32 +50,6 @@ def listening(host, port):
         return False
 
 
-def ensure_qdrant(settings, client, stack):
-    address = urlsplit(settings.qdrant_url)
-    if (address.scheme != "http" or address.hostname not in {"127.0.0.1", "localhost"}
-            or address.path.rstrip("/") or address.query or address.fragment):
-        return
-    health = settings.qdrant_url.rstrip("/") + "/healthz"
-    if listening(address.hostname, address.port or 80):
-        if client.get(health).is_success:
-            return
-        raise RuntimeError("The configured local Qdrant address is occupied or unhealthy.")
-    default = settings.storage / "tools" / "qdrant" / ("qdrant.exe" if os.name == "nt" else "qdrant")
-    executable = Path(os.getenv("DISASTER_QDRANT_EXECUTABLE", str(default))).resolve()
-    if not executable.is_file():
-        raise RuntimeError("Start your Qdrant service or set DISASTER_QDRANT_EXECUTABLE to its native binary.")
-    working = settings.storage / "qdrant"
-    working.mkdir(parents=True, exist_ok=True)
-    environment = {**os.environ, "QDRANT__SERVICE__HOST": "127.0.0.1",
-                   "QDRANT__SERVICE__HTTP_PORT": str(address.port or 80),
-                   "QDRANT__TELEMETRY_DISABLED": "true"}
-    if settings.qdrant_key:
-        environment["QDRANT__SERVICE__API_KEY"] = settings.qdrant_key
-    process = subprocess.Popen([str(executable)], cwd=working, env=environment)
-    stack.callback(stop, process)
-    wait_ready(client, health, [("Qdrant", process)])
-
-
 def start_local(settings):
     if not settings.development:
         raise SystemExit("Set DISASTER_DEVELOPMENT=true for the local launcher.")
@@ -103,15 +73,11 @@ def start_local(settings):
         try:
             if listening("127.0.0.1", 5050):
                 raise RuntimeError("Port 5050 is already in use. Stop the existing web app before starting another.")
-            if settings.qdrant_url:
-                ensure_qdrant(settings, client, stack)
             store = Store(settings)
             try:
                 store.migrate()
             finally:
                 store.pool.close()
-                if store.vectors:
-                    store.vectors.client.close()
 
             processes = []
             for command in ("worker", "serve"):
@@ -128,6 +94,6 @@ def start_local(settings):
                 time.sleep(.5)
         except KeyboardInterrupt:
             logger.info("Stopping local chatbot services.")
-        except (RuntimeError, VectorStoreError, OSError, httpx.RequestError, Error) as error:
-            message = str(error) if isinstance(error, (RuntimeError, VectorStoreError)) else "Local startup failed. Check the PostgreSQL and Qdrant settings."
+        except (RuntimeError, OSError, httpx.RequestError, Error) as error:
+            message = str(error) if isinstance(error, RuntimeError) else "Local startup failed. Check the PostgreSQL settings."
             raise SystemExit(message) from None

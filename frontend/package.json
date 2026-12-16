@@ -1,0 +1,22 @@
+{
+  "name": "cg-disaster-sahayak",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "react-markdown": "^10",
+    "remark-gfm": "^4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5.8",
+    "vite": "^6"
+  }
+}

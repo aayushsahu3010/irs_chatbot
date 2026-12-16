@@ -2,8 +2,7 @@ import io
 import json
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
-from unittest.mock import patch
+from unittest.mock import MagicMock, Mock, patch
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -95,30 +94,6 @@ class IngestionTests(unittest.TestCase):
         self.assertTrue(all(item.page == 2 for item in packed[2:]))
 
 
-class VectorIndexTests(unittest.TestCase):
-    def test_qdrant_uses_generation_filters_and_keeps_text_in_postgres(self):
-        import httpx
-        from disaster_app.vector_store import QdrantIndex
-
-        generation, point = uuid4(), uuid4()
-        captured = []
-
-        def handler(request):
-            body = json.loads(request.content)
-            captured.append(body)
-            if request.url.path.endswith("/query"):
-                return httpx.Response(200, json={"result": {"points": [{"id": str(point)}]}})
-            return httpx.Response(200, json={"result": {"status": "completed"}})
-
-        index = QdrantIndex("http://127.0.0.1:6333", "fixture", transport=httpx.MockTransport(handler))
-        with index.client:
-            index.upsert(generation, [(point, [0.1] * 1024)])
-            self.assertEqual(index.search([0.1] * 1024, [generation]), [str(point)])
-            self.assertEqual(index.search([0.1] * 1024, []), [])
-        self.assertEqual(captured[0]["points"][0]["payload"], {"generation": str(generation)})
-        self.assertEqual(captured[1]["filter"]["must"][0]["match"]["any"], [str(generation)])
-
-
 class LocalStartupTests(unittest.TestCase):
     def test_cannot_migrate_remote_or_irs_database(self):
         from disaster_app.local_start import start_local
@@ -139,6 +114,8 @@ class AnswerTests(unittest.TestCase):
                     "page": 2, "section": None, "published_on": None, "effective_on": None}
         self.store = Mock()
         self.store.settings.emergency_text = ""
+        self.store.settings.total_timeout = 45
+        self.store.settings.max_tokens = 512
         self.store.candidates.return_value = ([self.row], [self.row])
         self.provider = Mock()
         self.provider.embed.side_effect = lambda texts: [[0.0] * 1024 for _ in texts]
@@ -155,6 +132,79 @@ class AnswerTests(unittest.TestCase):
         result = answer(self.store, self.provider, "What is the verified crop damage?", "en", None, [])
         self.assertIn("32 hectares", result["answer"])
         self.assertTrue(result["sources"][0]["url"].endswith("#page=2"))
+
+    def test_prose_uses_one_model_call_and_returns_source_text(self):
+        self.row["kind"] = "text"
+        self.provider.chat.return_value = json.dumps({
+            "evidence": [{"id": 1, "quote": self.row["original_text"]}],
+            "answer": "Invented answer",
+        })
+        result = answer(self.store, self.provider, "What is the verified crop damage?", "en", None, [])
+        self.provider.chat.assert_called_once()
+        self.assertEqual(result["answer_mode"], "verbatim")
+        self.assertNotIn("Invented answer", result["answer"])
+
+    def test_timeout_returns_labeled_excerpts_only_when_source_has_a_phrase_match(self):
+        from rackroom_integration.rackroom import GatewayError
+
+        self.provider.chat.side_effect = GatewayError("timeout", status=504)
+        result = answer(self.store, self.provider, "Explain 2025 | crop damage", "en", None, [])
+        self.assertEqual(result["answer_mode"], "related_excerpts")
+        self.assertIn("32 hectares", result["sources"][0]["excerpt"])
+        with self.assertRaises(GatewayError):
+            answer(self.store, self.provider, "Explain the weather outlook", "en", None, [])
+
+    def test_refined_answer_keeps_verified_source_excerpt(self):
+        self.store.settings.refine_answers = True
+        self.row["kind"] = "text"
+        self.row["original_text"] = "The training exercise was held in Raipur."
+        self.provider.chat.side_effect = [
+            json.dumps({"evidence": [{"id": 1, "quote": self.row["original_text"]}]}),
+            json.dumps({"answer": "Raipur hosted the training exercise. [1]"}),
+            json.dumps({"supported": True}),
+        ]
+        result = answer(self.store, self.provider, "Where was the training exercise?", "en", None, [])
+        self.assertEqual(result["answer_mode"], "refined")
+        self.assertEqual(result["answer"], "Raipur hosted the training exercise. [1]")
+        self.assertEqual(result["sources"][0]["excerpt"], self.row["original_text"])
+
+    def test_validate_selection_dedups_and_recovers_exact_substring_id(self):
+        duplicate_quotes = json.dumps({
+            "evidence": [
+                {"id": 1, "quote": "Raipur | 2025 | crop damage"},
+                {"id": 1, "quote": "crop damage: 32 hectares."},
+            ]
+        })
+        deduped = validate_selection(duplicate_quotes, [self.row], [self.doc])
+        self.assertEqual(len(deduped), 1)
+        wrong_id = json.dumps({"evidence": [{"id": 999, "quote": "Raipur | 2025 | crop damage: 32"}]})
+        self.assertEqual(len(validate_selection(wrong_id, [self.row], [self.doc])), 1)
+        mixed_fabricated = json.dumps({
+            "evidence": [
+                {"id": 1, "quote": "Raipur | 2025 | crop damage"},
+                {"id": 1, "quote": "crop damage: 99 households."},
+            ]
+        })
+        self.assertEqual(validate_selection(mixed_fabricated, [self.row], [self.doc]), [])
+        hi_row = {
+            **self.row,
+            "id": 2,
+            "original_text": "तुरंत आपातकालीन चिकित्सा सहायता बुलाएं। स्थानीय रूप से सत्यापित आपातकालीन नंबर का उपयोग करें।",
+        }
+        cjk_punct = json.dumps({
+            "evidence": [{"id": 2, "quote": "तुरंत आपातकालीन चिकित्सा सहायता बुलाएं। स्थानीय रूप से सत्यापित आपातकालीन नंबर का उपयोग करें。"}]
+        })
+        self.assertEqual(len(validate_selection(cjk_punct, [hi_row], [self.doc])), 1)
+
+    def test_prose_excerpt_keeps_the_complete_matching_sentence(self):
+        row = dict(self.row, kind="text", original_text=(
+            "This paragraph describes the training center. "
+            "Do not move the training binder to shelf S-17. "
+            "The center opened on Monday."
+        ))
+        raw = json.dumps({"evidence": [{"id": row["id"], "quote": "move the training binder to shelf S-17"}]})
+        self.assertEqual(validate_selection(raw, [row], [self.doc]),
+                         [(row, "Do not move the training binder to shelf S-17.")])
 
     def test_emergency_and_live_alert_bypass_generation(self):
         for question in ("I am trapped", "Is there a current alert?"):
@@ -217,11 +267,180 @@ class WebTests(unittest.TestCase):
         settings = SimpleNamespace(admin_token="example-test-only", max_upload=65536)
         provider = Mock()
         provider.embed.side_effect = GatewayError("private diagnostic")
-        client = create_app(settings, Mock(), provider).test_client()
+        store = Mock()
+        store.settings = settings
+        client = create_app(settings, store, provider).test_client()
         result = client.post("/api/chat", json={"question": "What is a flood?"})
         self.assertEqual(result.status_code, 503)
         self.assertEqual(result.json["status"], "service_unavailable")
         self.assertNotIn("private diagnostic", result.get_data(as_text=True))
+
+    def test_chat_deadline_returns_504_when_upstream_is_still_running(self):
+        from threading import Event
+
+        from disaster_app.web import create_app
+
+        settings = SimpleNamespace(admin_token="example-test-only", max_upload=65536, total_timeout=0.05)
+        store = Mock()
+        store.settings = settings
+        provider = Mock()
+        release = Event()
+        provider.embed.side_effect = lambda _: release.wait(timeout=2) and []
+        client = create_app(settings, store, provider).test_client()
+        try:
+            result = client.post("/api/chat", json={"question": "What is a flood?"})
+            self.assertEqual(result.status_code, 504)
+            self.assertEqual(result.json["status"], "timeout")
+        finally:
+            release.set()
+
+    def test_widget_origins_csp_and_rate_limiting(self):
+        from disaster_app.web import create_app
+
+        with self.assertRaises(ValueError):
+            create_app(SimpleNamespace(
+                admin_token="example-test-only", max_upload=65536,
+                development=False, widget_origins=("http://insecure.example",),
+            ), Mock(), Mock())
+
+        settings = SimpleNamespace(
+            admin_token="example-test-only", max_upload=65536, development=False,
+            widget_origins=("https://portal.cg.gov.in",), rate_limit_per_minute=2,
+        )
+        app = create_app(settings, MagicMock(), Mock())
+        client = app.test_client()
+
+        loader = client.get("/widget.js")
+        try:
+            self.assertEqual(loader.status_code, 200)
+            self.assertEqual(loader.headers.get("Cross-Origin-Resource-Policy"), "cross-origin")
+        finally:
+            loader.close()
+
+        self.assertEqual(client.get("/widget/chat").status_code, 403)
+        self.assertEqual(client.get("/widget/chat?parent=https://evil.example").status_code, 403)
+
+        allowed = client.get("/widget/chat?parent=https://portal.cg.gov.in")
+        self.assertEqual(allowed.status_code, 200)
+        self.assertIn("frame-ancestors https://portal.cg.gov.in", allowed.headers["Content-Security-Policy"])
+
+        self.assertEqual(client.post("/api/feedback", json={"rating": 1}).status_code, 200)
+        self.assertEqual(client.post("/api/feedback", json={"rating": 1}).status_code, 200)
+        limited = client.post("/api/feedback", json={"rating": 1})
+        self.assertEqual(limited.status_code, 429)
+        self.assertIn("Retry-After", limited.headers)
+
+    def test_admin_ingestion_endpoints_and_citizen_isolation(self):
+        from disaster_app.web import create_app
+
+        store = MagicMock()
+        store.reconcile_incoming.return_value = {"scanned": 2, "queued": 1, "updated": 0, "skipped": 1, "quarantined": 0}
+        store.ingestion_status.return_value = {"jobs": [], "versions": [], "passages": 12, "recent": []}
+        store.retry_failed.return_value = 1
+        settings = SimpleNamespace(admin_token="example-test-only-admin-token-32chars", max_upload=65536)
+        client = create_app(settings, store, Mock()).test_client()
+
+        # Citizens cannot trigger reconciliation, view jobs, retry failed jobs, or use reviewer test chat
+        self.assertEqual(client.post("/api/admin/reconcile").status_code, 401)
+        self.assertEqual(client.get("/api/admin/jobs").status_code, 401)
+        self.assertEqual(client.post("/api/admin/jobs/retry-failed").status_code, 401)
+        self.assertEqual(client.post("/api/admin/test-chat", json={"question": "Flood?"}).status_code, 401)
+
+        headers = {"Authorization": "Bearer example-test-only-admin-token-32chars"}
+        res_rec = client.post("/api/admin/reconcile", headers=headers, json={})
+        self.assertEqual(res_rec.status_code, 200)
+        self.assertEqual(res_rec.json["queued"], 1)
+
+        res_jobs = client.get("/api/admin/jobs", headers=headers)
+        self.assertEqual(res_jobs.status_code, 200)
+        self.assertEqual(res_jobs.json["passages"], 12)
+
+        res_retry = client.post("/api/admin/jobs/retry-failed", headers=headers, json={})
+        self.assertEqual(res_retry.status_code, 200)
+        self.assertEqual(res_retry.json["requeued"], 1)
+
+    def test_incoming_reconcile_quarantine_and_skip_unchanged(self):
+        import tempfile
+        from pathlib import Path
+        from disaster_app.storage import Store
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            incoming = root / "incoming"
+            (incoming / "flood").mkdir(parents=True)
+            doc_path = incoming / "flood" / "flood_sop.txt"
+            doc_path.write_text("Approved flood shelter protocol for Chhattisgarh.", encoding="utf-8")
+            bad_pdf = incoming / "corrupt.pdf"
+            bad_pdf.write_bytes(b"not a real pdf header")
+
+            settings = SimpleNamespace(
+                storage=root, incoming_path=incoming, originals_path=root / "originals",
+                processed_path=root / "processed", quarantine_path=root / "quarantine",
+                archive_path=root / "archive", max_upload=65536, default_authority="CG SDMA",
+                auto_publish_trusted=False,
+                dsn="postgresql://invalid/unused",
+            )
+            store = Store.__new__(Store)
+            store.settings = settings
+            store.kb_epoch = 0
+
+            # Mock pool cursor behavior for clean unit test of reconcile_incoming
+            seen_docs = {}
+            seen_versions = {}
+
+            class DummyConn:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def execute(self, sql, params=None):
+                    class Res:
+                        def __init__(self, r=None): self._r = r
+                        def fetchone(self): return self._r
+                    if "FROM documents WHERE source_path" in sql:
+                        return Res({"id": seen_docs[params[0]]} if params[0] in seen_docs else None)
+                    if "FROM document_versions v" in sql:
+                        digest, rel = params
+                        for vid, v in seen_versions.items():
+                            if v["checksum"] == digest and v["rel"] == rel:
+                                return Res({"id": vid, "state": v["state"]})
+                        return Res(None)
+                    if "FROM document_versions" in sql and "WHERE checksum=" in sql:
+                        digest = params[0]
+                        for vid, v in seen_versions.items():
+                            if v["checksum"] == digest:
+                                return Res({"id": vid})
+                        return Res(None)
+                    if "INSERT INTO documents" in sql:
+                        seen_docs[params[4]] = params[0]
+                    if "INSERT INTO document_versions" in sql:
+                        seen_versions[params[0]] = {"checksum": params[3], "state": "draft", "rel": None}
+                        for sp, did in seen_docs.items():
+                            if did == params[1]:
+                                seen_versions[params[0]]["rel"] = sp
+                    return Res(None)
+
+            class DummyPool:
+                def connection(self): return DummyConn()
+
+            store.pool = DummyPool()
+            first = store.reconcile_incoming(incoming_dir=incoming, settle_seconds=0)
+            self.assertEqual(first["scanned"], 2)
+            self.assertEqual(first["queued"], 1)
+            self.assertEqual(first["quarantined"], 1)
+            self.assertTrue(any((root / "quarantine").iterdir()))
+
+            # Re-running reconciliation without changes skips the unchanged file
+            bad_pdf.unlink()
+            second = store.reconcile_incoming(incoming_dir=incoming, settle_seconds=0)
+            self.assertEqual(second["scanned"], 1)
+            self.assertEqual(second["skipped"], 1)
+            self.assertEqual(second["queued"], 0)
+
+            # Modifying the file creates a new version under the same document_id
+            doc_path.write_text("Updated flood shelter protocol v2.", encoding="utf-8")
+            third = store.reconcile_incoming(incoming_dir=incoming, settle_seconds=0)
+            self.assertEqual(third["updated"], 1)
+            self.assertEqual(len(seen_docs), 1)
+            self.assertEqual(len(seen_versions), 2)
 
 
 if __name__ == "__main__":

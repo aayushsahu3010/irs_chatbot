@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chhattisgarh Citizen Portal — Widget Integration Demo</title>
+  <link rel="stylesheet" href="/static/widget_demo.css">
+  <script
+    src="/widget.js"
+    data-title="CG Disaster Sahayak"
+    data-subtitle="Chhattisgarh Disaster Management"
+    data-theme="#114A9B"
+    data-language="auto"
+    data-position="bottom-right"
+    data-offset-x="24"
+    data-offset-y="24"
+    data-tooltip="Ask CG Disaster Sahayak"
+    defer
+  ></script>
+  <script src="/static/widget_demo.js" defer></script>
+</head>
+<body>
+  <div class="portal-topbar">
+    <div class="portal-container portal-topbar-inner">
+      <span>Government of Chhattisgarh · Citizen Information Portal</span>
+      <a href="/" class="portal-standalone-link">Open Standalone Chatbot &rarr;</a>
+    </div>
+  </div>
+
+  <header class="portal-header">
+    <div class="portal-container portal-header-inner">
+      <div class="portal-brand">
+        <div class="portal-emblem" aria-hidden="true">CG</div>
+        <div>
+          <h1>State Disaster &amp; Citizen Relief Portal</h1>
+          <p>Department of Revenue &amp; Disaster Management · Integration Sandbox</p>
+        </div>
+      </div>
+      <nav class="portal-nav" aria-label="Portal Navigation">
+        <a href="#services">Citizen Services</a>
+        <a href="#sdk-controls">Widget SDK Controls</a>
+        <a href="/admin">Admin Portal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="portal-container portal-main">
+    <section class="portal-hero" id="services">
+      <div class="portal-hero-text">
+        <span class="portal-tag">Universal Embed Demo</span>
+        <h2>Seamless Integration Across Government Websites</h2>
+        <p>
+          This demonstration page simulates a live departmental portal with its own typography,
+          aggressive global button styling, and existing floating controls. The embedded
+          <strong>CG Disaster Sahayak</strong> widget runs inside an isolated Shadow DOM launcher
+          and CSP-restricted iframe without colliding with host styles.
+        </p>
+        <div class="portal-cta-row">
+          <button type="button" class="portal-host-btn" id="demo-open-btn">Open Sahayak</button>
+          <button type="button" class="portal-host-btn portal-host-btn--alt" id="demo-toggle-btn">Toggle Widget</button>
+        </div>
+      </div>
+      <aside class="portal-info-card">
+        <h3>Host Isolation Checklist</h3>
+        <ul>
+          <li>Host global <code>button</code> styles stay intact (orange/slate)</li>
+          <li>Widget launcher stays 60px government blue</li>
+          <li>Conversation survives minimize &amp; close</li>
+          <li>Supports mobile full-screen &amp; safe areas</li>
+        </ul>
+      </aside>
+    </section>
+
+    <section class="portal-grid" id="sdk-controls">
+      <article class="portal-card">
+        <h3>Public JavaScript API</h3>
+        <p>Test <code>window.DisasterChatbot</code> lifecycle and language methods directly from the host page:</p>
+        <div class="portal-btn-group">
+          <button type="button" class="portal-ctrl-btn" data-api="open">DisasterChatbot.open()</button>
+          <button type="button" class="portal-ctrl-btn" data-api="close">DisasterChatbot.close()</button>
+          <button type="button" class="portal-ctrl-btn" data-api="maximize">DisasterChatbot.maximize()</button>
+          <button type="button" class="portal-ctrl-btn" data-api="restore">DisasterChatbot.restore()</button>
+        </div>
+        <div class="portal-btn-group">
+          <button type="button" class="portal-ctrl-btn" data-lang="auto">Lang: Auto</button>
+          <button type="button" class="portal-ctrl-btn" data-lang="en">Lang: English</button>
+          <button type="button" class="portal-ctrl-btn" data-lang="hi">Lang: हिन्दी</button>
+          <button type="button" class="portal-ctrl-btn" data-lang="hinglish">Lang: Hinglish</button>
+        </div>
+      </article>
+
+      <article class="portal-card">
+        <h3>Reinitialization &amp; Branding</h3>
+        <p>Destroy the active widget cleanly and reinitialize with custom branding or positioning:</p>
+        <div class="portal-form-grid">
+          <label>
+            Theme Color
+            <select id="cfg-theme">
+              <option value="#114A9B">Government Blue (#114A9B)</option>
+              <option value="#0F5132">Forest Green (#0F5132)</option>
+              <option value="#7C2D12">Terracotta (#7C2D12)</option>
+            </select>
+          </label>
+          <label>
+            Position
+            <select id="cfg-position">
+              <option value="bottom-right">Bottom Right</option>
+              <option value="bottom-left">Bottom Left</option>
+            </select>
+          </label>
+        </div>
+        <div class="portal-btn-group">
+          <button type="button" class="portal-ctrl-btn portal-ctrl-btn--danger" id="demo-destroy-btn">Destroy Widget</button>
+          <button type="button" class="portal-ctrl-btn portal-ctrl-btn--primary" id="demo-reinit-btn">Reinitialize Widget</button>
+        </div>
+        <p class="portal-status-line" id="demo-status" role="status">Widget initialized and ready.</p>
+      </article>
+    </section>
+
+    <section class="portal-card portal-scroll-filler">
+      <h3>Simulated Departmental Advisories &amp; Competing CSS</h3>
+      <p>
+        This portal page defines global CSS rules on <code>button</code>, <code>h1</code>, <code>p</code>,
+        and fixed floating controls at both bottom corners to confirm zero visual or z-index interference.
+      </p>
+      <div class="portal-advisories">
+        <div class="portal-adv-item"><strong>Flood Preparedness SOP</strong><span>Approved departmental manual · PDF</span></div>
+        <div class="portal-adv-item"><strong>Heat Wave Action Plan</strong><span>Seasonal health &amp; labor advisory · DOCX</span></div>
+        <div class="portal-adv-item"><strong>Lightning &amp; Thunderstorm Safety</strong><span>Public awareness module · DOCX</span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Existing floating host page controls to test z-index and offset coexistence -->
+  <button type="button" class="host-floating-top" id="host-scroll-top" title="Scroll to top">
+    &uarr; Top
+  </button>
+  <div class="host-floating-helpline" aria-label="State Helpline Notice">
+    State Control Room: 1070
+  </div>
+</body>
+</html>

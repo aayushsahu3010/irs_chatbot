@@ -3,31 +3,122 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Disaster Knowledge Base</title>
+  <title>CG Disaster Sahayak — Knowledge Base Administration</title>
   <link rel="stylesheet" href="/static/disaster.css">
   <script src="/static/admin.js" defer></script>
 </head>
 <body>
-  <header><div class="wrap"><h1>Knowledge base administration</h1></div></header>
-  <main class="wrap">
-    <label>Admin token <input type="password" id="token" autocomplete="off"></label>
-    <div class="bar"><button id="refresh">Refresh documents</button><button id="metrics">Load analytics</button></div>
-    <form id="upload">
-      <h2>Upload documents</h2>
-      <div class="fields">
-        <label>Files <input type="file" name="files" multiple accept=".pdf,.docx,.txt,.csv,.xlsx" required></label>
-        <label>Title <input name="title" maxlength="250"></label>
-        <label>Authority <input name="authority" required maxlength="200"></label>
-        <label>Hazard <select name="hazard">{% for hazard in hazards %}<option value="{{ hazard }}">{{ hazard | replace('-', ' ') | title }}</option>{% endfor %}</select></label>
-        <label>Publication date <input type="date" name="published_on"></label>
-        <label>Effective date <input type="date" name="effective_on"></label>
-        <label>Replace document ID <input name="document_id"></label>
+  <header class="admin-header">
+    <div class="wrap admin-header-inner">
+      <div>
+        <p class="admin-eyebrow">CHHATTISGARH DISASTER MANAGEMENT · DEPARTMENTAL PORTAL</p>
+        <h1>Centralized Knowledge Base Administration</h1>
       </div>
-      <button>Queue upload</button>
-    </form>
-    <p id="status" role="status"></p>
-    <section id="versions" aria-label="Document versions"></section>
-    <pre id="analytics" aria-label="Query analytics"></pre>
+      <a class="admin-link-btn" href="/">Open Citizen Chatbot &rarr;</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="admin-card">
+      <div class="bar admin-auth-bar">
+        <label class="admin-token-label">
+          Administrator Bearer Token
+          <input type="password" id="token" autocomplete="off" placeholder="Enter departmental admin token">
+        </label>
+        <div class="bar">
+          <button type="button" id="refresh">Load Knowledge Base</button>
+          <button type="button" id="reconcile" class="btn-secondary">Scan Incoming Directory</button>
+          <button type="button" id="retry-all" class="btn-secondary">Retry Failed Jobs</button>
+          <button type="button" id="metrics" class="btn-secondary">Query Analytics</button>
+        </div>
+      </div>
+      <p id="status" role="status" class="admin-status"></p>
+      <div id="health-grid" class="stats-grid" aria-label="Knowledge base health and indexing statistics"></div>
+    </section>
+
+    <div class="admin-two-col">
+      <section class="admin-card">
+        <h2>Upload or Replace Departmental Documents</h2>
+        <p class="admin-hint">The worker validates files, extracts text, and creates BGE-M3 embeddings. Review and approve documents before they appear in public search.</p>
+        <form id="upload">
+          <div class="fields">
+            <label>Documents (.pdf, .docx, .txt, .csv, .xlsx)
+              <input type="file" name="files" multiple accept=".pdf,.docx,.txt,.csv,.xlsx" required>
+            </label>
+            <label>Issuing Authority
+              <input name="authority" required maxlength="200" value="Chhattisgarh SDMA">
+            </label>
+            <label>Disaster Category
+              <select name="hazard">
+                {% for hazard in hazards %}
+                <option value="{{ hazard }}">{{ hazard | replace('-', ' ') | title }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Document Title (optional for bulk)
+              <input name="title" maxlength="250">
+            </label>
+            <label>Publication Date
+              <input type="date" name="published_on">
+            </label>
+            <label>Effective Date
+              <input type="date" name="effective_on">
+            </label>
+            <label>Replace Existing Document (optional)
+              <select name="document_id" id="replace-select">
+                <option value="">Create new document</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit">Upload &amp; Queue Ingestion</button>
+        </form>
+      </section>
+
+      <section class="admin-card">
+        <h2>Internal Reviewer Test Console</h2>
+        <p class="admin-hint">Authorized testing mode for evaluating pending review drafts before approving them for public citizens.</p>
+        <form id="reviewer-test">
+          <div class="fields">
+            <label>Language
+              <select name="language">
+                <option value="auto">Auto</option>
+                <option value="en">English</option>
+                <option value="hi">हिन्दी</option>
+                <option value="hinglish">Hinglish</option>
+              </select>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" name="include_pending" checked>
+              Include pending review drafts
+            </label>
+          </div>
+          <label>Test Question
+            <textarea name="question" rows="2" required maxlength="1500" placeholder="Ask a test question against approved and pending documents..."></textarea>
+          </label>
+          <div class="bar"><button type="submit">Run Reviewer Query</button></div>
+        </form>
+        <pre id="test-output" class="admin-pre" aria-live="polite"></pre>
+      </section>
+    </div>
+
+    <section class="admin-card">
+      <div class="bar admin-list-header">
+        <h2>Document Versions &amp; Ingestion Queue</h2>
+        <div class="bar" id="filter-tabs" role="tablist" aria-label="Filter document versions">
+          <button type="button" class="tab-btn active" data-filter="all">All</button>
+          <button type="button" class="tab-btn" data-filter="pending_review">Pending Review</button>
+          <button type="button" class="tab-btn" data-filter="approved">Approved</button>
+          <button type="button" class="tab-btn" data-filter="failed">Failed</button>
+          <button type="button" class="tab-btn" data-filter="other">Superseded / Withdrawn</button>
+        </div>
+      </div>
+      <section id="versions" aria-label="Document versions"></section>
+    </section>
+
+    <section class="admin-card" id="analytics-card" hidden>
+      <h2>Query Analytics &amp; Operational Metrics</h2>
+      <pre id="analytics" class="admin-pre" aria-label="Query analytics"></pre>
+    </section>
   </main>
 </body>
 </html>

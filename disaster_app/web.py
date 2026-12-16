@@ -1,11 +1,15 @@
 import hmac
 import time
 import logging
+import threading
 import unicodedata
+from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from datetime import timedelta
 from datetime import date
 from pathlib import Path
 from uuid import UUID, uuid4
+from urllib.parse import urlsplit
 from zipfile import BadZipFile
 
 from flask import Flask, abort, g, jsonify, render_template, request, send_file, session
@@ -13,19 +17,21 @@ from psycopg import Error as DatabaseError
 from psycopg_pool import PoolTimeout
 from werkzeug.exceptions import HTTPException
 
-from rackroom_integration.rackroom import GatewayError, RackRoom
-
+from rackroom_integration.rackroom import GatewayError
 from .answers import answer
+from .budget import ChatTimeout
 from .config import Settings
 from .language import ALIASES, LANGUAGES
 from .storage import Store
-from .vector_store import VectorStoreError
 
 
 def create_app(settings=None, store=None, provider=None):
     settings = settings or Settings.from_env()
     store = store or Store(settings)
-    provider = provider or RackRoom(settings.gateway)
+    if provider is None:
+        from .inference import Inference
+
+        provider = Inference(settings)
     app = Flask(__name__)
     app.config.update(
         MAX_CONTENT_LENGTH=settings.max_upload + 65536,
@@ -35,6 +41,74 @@ def create_app(settings=None, store=None, provider=None):
         PERMANENT_SESSION_LIFETIME=timedelta(days=getattr(settings, "conversation_days", 7)),
     )
     logger = logging.getLogger(__name__)
+    bundle = Path(app.static_folder) / "chat-ui" / "app.js"
+    answer_workers = ThreadPoolExecutor(max_workers=4, thread_name_prefix="disaster-answer")
+    answer_slots = threading.BoundedSemaphore(4)
+
+    def bounded_answer(*args, started=None, **kwargs):
+        end = (started if started is not None else time.monotonic()) + getattr(settings, "total_timeout", 45)
+        if time.monotonic() >= end:
+            raise ChatTimeout()
+        if not answer_slots.acquire(blocking=False):
+            raise GatewayError("Answer capacity exhausted")
+
+        def run():
+            timeout = end - time.monotonic()
+            if timeout <= 0:
+                raise ChatTimeout()
+            return answer(store, provider, *args, timeout=timeout, **kwargs)
+
+        try:
+            pending = answer_workers.submit(run)
+        except RuntimeError:
+            answer_slots.release()
+            raise GatewayError("Answer workers unavailable") from None
+        pending.add_done_callback(lambda _: answer_slots.release())
+        try:
+            return pending.result(timeout=max(0, end - time.monotonic()))
+        except FutureTimeout:
+            pending.cancel()
+            raise ChatTimeout() from None
+
+    def valid_origin(origin):
+        try:
+            parsed = urlsplit(origin)
+            port = parsed.port
+        except ValueError:
+            return False
+        allowed_scheme = parsed.scheme == "https" or (
+            parsed.scheme == "http" and getattr(settings, "development", False)
+            and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        )
+        host = parsed.hostname or ""
+        return (allowed_scheme and host.isascii() and all(c.isalnum() or c in ".-:" for c in host)
+                and bool(host) and not any(ch.isspace() for ch in origin)
+                and not (parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment)
+                and origin == f"{parsed.scheme}://{'[' + host + ']' if ':' in host else host}{':' + str(port) if port else ''}")
+
+    origins = frozenset(getattr(settings, "widget_origins", ()))
+    if any(not valid_origin(value) for value in origins):
+        raise ValueError("DISASTER_WIDGET_ORIGINS must contain explicit HTTPS origins or local development origins")
+    if origins and not getattr(settings, "development", False):
+        app.config.update(SESSION_COOKIE_SAMESITE="None", SESSION_COOKIE_SECURE=True)
+    rate_limit = getattr(settings, "rate_limit_per_minute", 30)
+    rate_lock = threading.Lock()
+    rate_buckets = defaultdict(deque)
+
+    def rate_limited():
+        if not rate_limit or rate_limit <= 0:
+            return None
+        key = session.get("owner") or request.remote_addr or "anonymous"
+        now = time.monotonic()
+        with rate_lock:
+            bucket = rate_buckets[key]
+            while bucket and now - bucket[0] >= 60.0:
+                bucket.popleft()
+            if len(bucket) >= rate_limit:
+                retry_after = max(1, int(60.0 - (now - bucket[0])) + 1)
+                return retry_after
+            bucket.append(now)
+        return None
 
     def owner():
         if "owner" not in session:
@@ -60,16 +134,37 @@ def create_app(settings=None, store=None, provider=None):
             and request.headers.get("X-Disaster-Request") != "1"
         ):
             abort(403)
+        if request.method == "POST" and request.path in {"/api/chat", "/api/feedback"}:
+            retry_after = rate_limited()
+            if retry_after is not None:
+                response = jsonify({
+                    "status": "rate_limited",
+                    "error": "Too many requests. Please wait a moment before trying again.",
+                    "retry_after": retry_after,
+                })
+                response.status_code = 429
+                response.headers["Retry-After"] = str(retry_after)
+                return response
 
     @app.after_request
     def headers(response):
         response.headers["X-Request-ID"] = g.request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
+        ancestor = getattr(g, "widget_parent", None)
+        frame = ancestor or "'none'"
+        img_sources = f"'self' data: https: {ancestor}" if ancestor else "'self' data: https:"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            f"default-src 'self'; img-src {img_sources}; object-src 'none'; "
+            f"frame-ancestors {frame}; base-uri 'none'; form-action 'self'"
         )
-        response.headers["Cache-Control"] = "no-store"
+        if not ancestor:
+            response.headers["X-Frame-Options"] = "DENY"
+        if request.path == "/widget.js":
+            response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+            response.headers["Cache-Control"] = "public, max-age=300"
+        else:
+            response.headers["Cache-Control"] = "no-store"
         logger.info("request_id=%s method=%s endpoint=%s status=%s latency_ms=%d",
                     g.request_id, request.method, request.endpoint, response.status_code,
                     (time.monotonic() - g.started) * 1000)
@@ -78,8 +173,9 @@ def create_app(settings=None, store=None, provider=None):
     @app.errorhandler(GatewayError)
     @app.errorhandler(DatabaseError)
     @app.errorhandler(PoolTimeout)
-    @app.errorhandler(VectorStoreError)
     def unavailable(_error):
+        if isinstance(_error, GatewayError) and _error.status == 504:
+            return {"status": "timeout", "error": "The answer took too long. Please try again."}, 504
         return {"status": "service_unavailable", "error": "A required service is unavailable. Try again later."}, 503
 
     @app.errorhandler(ValueError)
@@ -95,7 +191,32 @@ def create_app(settings=None, store=None, provider=None):
 
     @app.get("/")
     def index():
+        if bundle.is_file():
+            return render_template("chat_ui.html")
         return render_template("index.html", hazards=ALIASES)
+
+    @app.get("/widget.js")
+    def widget_loader():
+        return app.send_static_file("widget.js")
+
+    @app.get("/widget/demo")
+    def widget_demo():
+        return render_template("widget_demo.html", development=getattr(settings, "development", False))
+
+    @app.get("/widget/chat")
+    def embedded_chat():
+        parent = request.args.get("parent", "")
+        if not parent or (parent not in origins and parent != request.host_url.rstrip("/")):
+            abort(403)
+        if not bundle.is_file():
+            return "The chatbot frontend has not been built.", 503
+        # The request host fallback is for the development demo only.
+        if parent not in origins and not getattr(settings, "development", False):
+            abort(403)
+        if not valid_origin(parent):
+            abort(403)
+        g.widget_parent = parent
+        return render_template("chat_ui.html", parent_origin=parent)
 
     @app.get("/admin")
     def dashboard():
@@ -109,13 +230,10 @@ def create_app(settings=None, store=None, provider=None):
     def ready():
         with store.pool.connection() as conn:
             migration = conn.execute(
-                "SELECT 1 FROM disaster_schema_migrations WHERE version='003_vector_generations'"
+                "SELECT 1 FROM disaster_schema_migrations WHERE version='005_postgres_embeddings'"
             ).fetchone()
             if not migration:
                 return {"status": "migration_required"}, 503
-        vectors = getattr(store, "vectors", None)
-        if vectors and not vectors.check():
-            return {"status": "vector_collection_required"}, 503
         return {"status": "ok"}
 
     @app.get("/api/documents")
@@ -192,12 +310,51 @@ def create_app(settings=None, store=None, provider=None):
     def check_provider():
         return {"models": provider.models()}
 
+    @app.get("/api/admin/jobs")
+    def admin_jobs():
+        return jsonify(store.ingestion_status())
+
+    @app.post("/api/admin/reconcile")
+    def admin_reconcile():
+        body = request.get_json(silent=True) or {}
+        authority = body.get("authority") if isinstance(body, dict) else None
+        if authority is not None and (not isinstance(authority, str) or len(authority.strip()) > 200):
+            abort(400)
+        summary = store.reconcile_incoming(authority=authority.strip() if authority else None)
+        return jsonify(summary)
+
+    @app.post("/api/admin/jobs/retry-failed")
+    def admin_retry_failed():
+        body = request.get_json(silent=True) or {}
+        version = body.get("version_id") if isinstance(body, dict) else None
+        requeued = store.retry_failed(UUID(version) if version else None)
+        return {"requeued": requeued}
+
+    @app.post("/api/admin/test-chat")
+    def admin_test_chat():
+        body = request.get_json()
+        if not isinstance(body, dict):
+            abort(400)
+        question = body.get("question")
+        mode = body.get("language", "auto")
+        hazard = body.get("hazard")
+        include_pending = bool(body.get("include_pending", True))
+        if (not isinstance(question, str) or not 1 <= len(question.strip()) <= 1500
+                or not isinstance(mode, str) or mode not in LANGUAGES
+                or hazard is not None and (not isinstance(hazard, str) or hazard not in ALIASES)):
+            abort(400)
+        out = bounded_answer(question.strip(), mode, hazard, [], include_pending=include_pending)
+        return jsonify(out)
+
     @app.get("/sources/<uuid:version>")
     def source(version):
         row = store.source(version, admin=admin())
         if not row:
             abort(404)
-        path = settings.storage / str(version)
+        path = store.blob_path(version) if hasattr(store, "blob_path") else (settings.storage / str(version))
+        if not path.is_file():
+            fallback = settings.storage / str(version)
+            path = fallback if fallback.is_file() else path
         if not path.is_file():
             abort(404)
         pdf = Path(row["filename"]).suffix.lower() == ".pdf"
@@ -259,7 +416,8 @@ def create_app(settings=None, store=None, provider=None):
             if turns and turns[-1] == question.strip():
                 turns.pop()
             previous = "\n".join(turns)[-1500:]
-        out = answer(store, provider, question.strip(), mode, hazard, list(dict.fromkeys(map(UUID, ids))), previous)
+        out = bounded_answer(question.strip(), mode, hazard, list(dict.fromkeys(map(UUID, ids))), previous,
+                             started=started)
         if any(not store.source(UUID(source["version_id"])) for source in out["sources"]):
             return {"status": "source_unavailable", "error": "A source changed. Please try again."}, 409
         if identifier is not None and not store.save_message(owner(), identifier, question.strip(), out):

@@ -20,7 +20,6 @@
       <div class="fields">
         <label>Language <select name="language"><option value="auto">Auto</option><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select></label>
         <label>Hazard <select name="hazard"><option value="">All hazards</option>{% for hazard in hazards %}<option value="{{ hazard }}">{{ hazard | replace('-', ' ') | title }}</option>{% endfor %}</select></label>
-        <label>Documents to compare <select multiple id="documents" size="3"></select></label>
       </div>
       <div id="suggestions" class="bar">
         <button type="button" data-question="What do the approved flood preparedness documents say?">Flood preparedness</button>

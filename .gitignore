@@ -10,6 +10,9 @@ venv*/
 
 # ─── Node ─────────────────────────────────────────────────
 node_modules/
+/disaster_app/static/chat-ui/
+/frontend/test-results/
+/frontend/playwright-report/
 npm-debug.log*
 dist/
 build/

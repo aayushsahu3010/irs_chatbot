@@ -63,7 +63,7 @@ def readable(text):
     )
 
 
-def pdf_blocks(content, command):
+def pdf_blocks(content, command, on_ocr=None):
     import pypdfium2
 
     with pypdfium2.PdfDocument(content) as pdf:
@@ -74,6 +74,8 @@ def pdf_blocks(content, command):
                 with closing(page.get_textpage()) as text_page:
                     text = text_page.get_text_bounded().strip()
                 if not readable(text) or not text_layer_quality(text, 1)[0]:
+                    if on_ocr:
+                        on_ocr(index + 1)
                     text = ocr_page(page, command).strip()
                     verdict = assess_page(text, repair=False)
                     if not readable(text) or verdict.status != "ok":
@@ -127,10 +129,10 @@ def docx_blocks(content):
             yield from table_blocks(rows, section)
 
 
-def blocks(filename, content, ocr_command=""):
+def blocks(filename, content, ocr_command="", on_ocr=None):
     suffix = validate(filename, content)
     if suffix == ".pdf":
-        yield from pdf_blocks(content, ocr_command)
+        yield from pdf_blocks(content, ocr_command, on_ocr=on_ocr)
     elif suffix == ".docx":
         yield from docx_blocks(content)
     elif suffix == ".xlsx":

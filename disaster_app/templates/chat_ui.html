@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CG Disaster Sahayak</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='chat-ui/app.css') }}">
+  <script type="module" src="{{ url_for('static', filename='chat-ui/app.js') }}"></script>
+</head>
+<body>
+  <div id="chat-root" data-parent="{{ parent_origin or '' }}" data-embedded="{{ 'true' if parent_origin else 'false' }}"></div>
+</body>
+</html>

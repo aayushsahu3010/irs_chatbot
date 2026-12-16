@@ -3,7 +3,6 @@ const question = document.querySelector("#question");
 const status = document.querySelector("#status");
 const conversation = document.querySelector("#conversation");
 const regenerate = document.querySelector("#regenerate");
-const documentList = document.querySelector("#documents");
 const historyList = document.querySelector("#history");
 const deleteButton = document.querySelector("#delete");
 const requestHeaders = {"Content-Type": "application/json", "X-Disaster-Request": "1"};
@@ -108,10 +107,8 @@ async function rate(rating) {
 form.onsubmit = event => {
   event.preventDefault();
   const fields = new FormData(form);
-  const ids = Array.from(documentList.selectedOptions, option => option.value);
-  if (ids.length > 3) { status.textContent = "Select up to three documents."; return; }
   ask({question: question.value, language: fields.get("language"),
-       hazard: fields.get("hazard") || null, document_ids: ids});
+       hazard: fields.get("hazard") || null, document_ids: []});
 };
 regenerate.onclick = () => { if (lastRequest) ask(lastRequest); };
 document.querySelector("#new").onclick = () => {
@@ -163,6 +160,3 @@ updateHistory().catch(() => {});
 for (const button of document.querySelectorAll("[data-question]")) {
   button.onclick = () => { question.value = button.dataset.question; question.focus(); };
 }
-fetch("/api/documents").then(response => response.ok ? response.json() : [])
-  .then(rows => rows.forEach(row => documentList.add(new Option(row.title, row.document_id))))
-  .catch(() => {});
