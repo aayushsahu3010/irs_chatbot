@@ -49,3 +49,15 @@ class InferenceTests(unittest.TestCase):
         with chat_budget(1), self.assertRaises(GatewayError):
             provider.chat([])
         local.chat.assert_not_called()
+
+    def test_empty_rackroom_response_falls_back_and_reserves_local_time(self):
+        primary, local = Mock(), Mock()
+        primary.chat.return_value = " "
+        local.chat.return_value = "local reply"
+        provider = Inference(SimpleNamespace(chat_backend="rackroom", embedding_backend="rackroom",
+                                            fallback_enabled=True, request_timeout=30),
+                             remote=primary, local=local)
+        with chat_budget(35):
+            self.assertEqual(provider.chat([]), "local reply")
+        self.assertLessEqual(primary.chat.call_args.kwargs["timeout"], 19)
+        local.chat.assert_called_once()

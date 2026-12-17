@@ -34,9 +34,12 @@ set `RACKROOM_BASE_URL` to the administrator-provided HTTPS URL ending in
 Run `python -m disaster_app provider-check` to check model discovery, a
 synthetic chat request and embedding dimensions.
 
-`LLM_FALLBACK_ENABLED` defaults to false. With fallback enabled, transient
-RackRoom failures can use Ollama when at least 15 seconds remain in the RAG
-budget. Set `LLM_REQUEST_TIMEOUT` and `CHAT_TOTAL_TIMEOUT` in seconds.
+`LLM_FALLBACK_ENABLED` defaults to false. When enabled, RackRoom timeouts,
+rate limits, access errors, missing models, server failures and empty chat
+replies can use Ollama. Chat calls reserve time for the local attempt when
+the overall budget permits it. Set `LLM_REQUEST_TIMEOUT` and
+`CHAT_TOTAL_TIMEOUT` in seconds. The fallback uses the configured local
+chat model and the same evidence validation.
 Apply gateway data policy before routing real application requests remotely.
 Set `LLM_STREAMING_ENABLED=true` to receive RackRoom SSE in the backend
 and record first-token latency. The chat endpoint returns the validated

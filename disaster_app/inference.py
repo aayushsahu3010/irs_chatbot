@@ -9,9 +9,11 @@ from urllib.parse import urlsplit
 import httpx
 
 from rackroom_integration.rackroom import GatewayError, RackRoom
-from .budget import remaining
+from .budget import chat_budget, remaining
 
 log = logging.getLogger(__name__)
+FALLBACK_MIN_SECONDS = 15
+FALLBACK_RESPONSE_MARGIN = 1
 
 
 def validate_ollama_url(url):
@@ -117,27 +119,54 @@ class Inference:
         if self.settings.chat_backend == "ollama":
             return self.local.chat(messages, **options)
         allow_fallback = self.local and getattr(self.settings, "fallback_enabled", False)
-        if allow_fallback and monotonic() < self.remote_retry_at and remaining(15) >= 15:
-            return self.local.chat(messages, **options)
+        available = remaining()
+        has_fallback_time = allow_fallback and (
+            available is None or available >= FALLBACK_MIN_SECONDS + FALLBACK_RESPONSE_MARGIN
+        )
+        if has_fallback_time and monotonic() < self.remote_retry_at:
+            return self._fallback_chat(messages, options, available)
         try:
-            timeout = remaining(getattr(self.settings, "request_timeout", 30))
+            timeout = getattr(self.settings, "request_timeout", 30)
+            if available is not None:
+                reserve = FALLBACK_MIN_SECONDS + FALLBACK_RESPONSE_MARGIN if has_fallback_time else 0
+                timeout = min(timeout, max(0.1, available - reserve))
             temperature = getattr(self.settings, "temperature", 0.1)
+            remote_end = monotonic() + timeout
+
+            def check_stream_deadline():
+                remaining()
+                if monotonic() >= remote_end:
+                    raise GatewayError("RackRoom stream timed out", status=504)
+
             if getattr(self.settings, "streaming_enabled", False):
                 with closing(self.remote_chat.stream_chat(
                     messages, **options, timeout=timeout, temperature=temperature,
-                    include_usage=True, check_deadline=remaining,
+                    include_usage=True, check_deadline=check_stream_deadline,
                 )) as stream:
-                    return "".join(stream)
-            return self.remote_chat.chat(
-                messages, **options, timeout=timeout, temperature=temperature, retry_format=False,
-            )
+                    content = "".join(stream)
+            else:
+                content = self.remote_chat.chat(
+                    messages, **options, timeout=timeout, temperature=temperature, retry_format=False,
+                )
+            if not isinstance(content, str) or not content.strip():
+                raise GatewayError("RackRoom returned an empty answer")
+            return content
         except GatewayError as error:
-            if (not allow_fallback or remaining(15) < 15
-                    or (error.status is not None and error.status not in (408, 429)
+            if (not allow_fallback
+                    or (error.status is not None and error.status not in (401, 403, 404, 408, 429)
                         and error.status < 500)):
+                raise
+            available = remaining()
+            if available is not None and available < FALLBACK_MIN_SECONDS:
                 raise
             self.remote_retry_at = monotonic() + 60
             log.warning("RackRoom chat unavailable; using local Ollama (status=%s)", error.status)
+            return self._fallback_chat(messages, options, available)
+
+    def _fallback_chat(self, messages, options, available):
+        if available is None:
+            return self.local.chat(messages, **options)
+        with chat_budget(available - FALLBACK_RESPONSE_MARGIN):
             return self.local.chat(messages, **options)
 
     def models(self):
