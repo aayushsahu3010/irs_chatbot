@@ -191,7 +191,6 @@ class AnswerTests(unittest.TestCase):
                     "kind": "table", "title": "Fixture", "authority": "Fixture authority",
                     "page": 2, "section": None, "published_on": None, "effective_on": None}
         self.store = Mock()
-        self.store.settings.emergency_text = ""
         self.store.settings.total_timeout = 45
         self.store.settings.max_tokens = 512
         self.store.candidates.return_value = ([self.row], [self.row])
@@ -292,6 +291,52 @@ class AnswerTests(unittest.TestCase):
         self.provider.embed.assert_not_called()
         self.provider.chat.assert_not_called()
 
+    def test_emergency_routes_to_relevant_contacts_without_inference(self):
+        cases = [
+            ("My father cannot breathe", "en", ["108", "112"]),
+            ("साँप ने काट लिया है, अभी मदद चाहिए", "hi", ["108", "112"]),
+            ("Mere bhai par bijli giri", "hinglish", ["108", "112"]),
+            ("Baadh ke pani mein hum phanse hain", "hinglish", ["112", "1077"]),
+            ("घर में आग लग गई है", "hi", ["101", "112"]),
+            ("A person is drowning", "en", ["112", "108"]),
+            ("My coworker has heatstroke", "en", ["108", "112"]),
+            ("There is a live wire on the road", "en", ["1912", "112"]),
+            ("My cow is sick", "en", ["1962"]),
+            ("My car broke down on a national highway", "en", ["1033"]),
+            ("What is the state disaster control room number?", "en", ["1070"]),
+        ]
+        for question, lang, numbers in cases:
+            with self.subTest(question=question):
+                result = answer(self.store, self.provider, question, "auto", None, [])
+                self.assertEqual(result["status"], "emergency_guidance")
+                self.assertEqual(result["language"], lang)
+                self.assertEqual([item["number"] for item in result["emergency_contacts"]], numbers)
+                self.assertTrue(all(item["source_url"].startswith("https://cmhelpline.cg.gov.in/")
+                                    for item in result["emergency_contacts"]))
+        self.provider.embed.assert_not_called()
+        self.provider.chat.assert_not_called()
+
+    def test_medical_help_offers_contacts_before_a_followup(self):
+        result = answer(self.store, self.provider, "I need medical help", "hi", None, [])
+        self.assertEqual(result["language"], "hi")
+        self.assertEqual([item["number"] for item in result["emergency_contacts"]], ["108", "112"])
+        self.assertIn("क्या हुआ", result["emergency_followup"])
+        self.provider.embed.assert_not_called()
+
+    def test_informational_questions_do_not_attach_contacts(self):
+        from disaster_app.emergency import emergency_response
+
+        for question in (
+            "What are the symptoms of heatstroke?",
+            "What should I do if I am trapped in a flood?",
+            "बाढ़ से बचाव के लिए स्वीकृत दस्तावेज क्या कहते हैं?",
+            "Snakebite se bachne ke liye kya savdhani chahiye?",
+            "I am stuck in traffic",
+            "Is there a heat-wave warning in Raipur today?",
+        ):
+            with self.subTest(question=question):
+                self.assertIsNone(emergency_response(question, "auto"))
+
     def test_localized_summary_needs_review_and_cannot_add_figures(self):
         sources = [{"number": 1, "excerpt": "The training exercise was held in Raipur."}]
         self.provider.chat.side_effect = [
@@ -321,6 +366,23 @@ class AnswerTests(unittest.TestCase):
 
 
 class WebTests(unittest.TestCase):
+    def test_direct_emergency_contact_response_survives_history_database_error(self):
+        from psycopg import OperationalError
+        from disaster_app.web import create_app
+
+        settings = SimpleNamespace(admin_token="example-test-only", max_upload=65536)
+        store = Mock()
+        store.save_message.side_effect = OperationalError("database unavailable")
+        provider = Mock()
+        client = create_app(settings, store, provider).test_client()
+        result = client.post("/api/chat", headers={"X-Disaster-Request": "1"}, json={
+            "question": "I need medical help", "conversation_id": str(uuid4()),
+        })
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json["emergency_contacts"][0]["number"], "108")
+        store.history.assert_not_called()
+        provider.embed.assert_not_called()
+
     def test_route_authorization_and_errors(self):
         from disaster_app.web import create_app
 

@@ -1,5 +1,12 @@
 # Disaster chatbot API
 
+Emergency replies use `status: "emergency_guidance"`. They can include
+`emergency_contacts` with a `number`, localized `label` and official
+`source_url` for each relevant service. An `emergency_followup` may ask for
+missing context after the contacts are displayed. The registry in
+`disaster_app/emergency.py` records the official verification date and
+approval status. These responses bypass retrieval and model inference.
+
 | Method and path | Behavior |
 |---|---|
 | `GET /health/live`, `GET /health/ready` | Process and database/schema health. |

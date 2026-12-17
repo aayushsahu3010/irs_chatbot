@@ -53,6 +53,19 @@ function widgetFrame(page: Page): FrameLocator {
   return page.frameLocator("#cg-disaster-chatbot-host >> iframe.cg-iframe");
 }
 
+test("medical help displays phone links and a localized follow-up inside the reply", async ({ page }) => {
+  await page.goto("http://127.0.0.1:5055/");
+  await page.locator("#cg-disaster-chatbot-host >> button.cg-launcher").click();
+  const frame = widgetFrame(page);
+  const composer = frame.locator(".cg-composer-input");
+  await composer.fill("Mujhe medical help chahiye");
+  await composer.press("Enter");
+  await expect(frame.getByRole("link", { name: "108", exact: true })).toHaveAttribute("href", "tel:108");
+  await expect(frame.getByRole("link", { name: "112", exact: true })).toHaveAttribute("href", "tel:112");
+  await expect(frame.getByText(/Kya hua aur aap kahan hain/)).toBeVisible();
+  await expect(frame.getByRole("link", { name: "101", exact: true })).toHaveCount(0);
+});
+
 test("authorized host can brand the welcome and choose its suggested questions", async ({ page }) => {
   await page.goto("http://127.0.0.1:5055/widget/demo");
   await expect(page.locator("#cg-disaster-chatbot-host >> button.cg-launcher")).toBeVisible();

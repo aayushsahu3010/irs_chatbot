@@ -178,6 +178,8 @@ export async function sendChatQuery(params: SendChatParams): Promise<ChatApiResp
     language: data.language || "en",
     answer: data.answer || "",
     sources: Array.isArray(data.sources) ? data.sources : [],
+    emergency_contacts: Array.isArray(data.emergency_contacts) ? data.emergency_contacts : undefined,
+    emergency_followup: data.emergency_followup,
     answer_mode: data.answer_mode,
     topic: data.topic,
     chart: data.chart,

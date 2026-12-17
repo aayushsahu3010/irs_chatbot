@@ -54,6 +54,8 @@ export interface UiCopy {
   supportingExcerpt: string;
   effectiveLabel: string;
   emergencyBannerTitle: string;
+  emergencyContacts: string;
+  emergencyContactSource: string;
   liveSourceNoticeTitle: string;
   insufficientEvidenceTitle: string;
   verbatimNotice: string;
@@ -133,6 +135,8 @@ const EN_COPY: UiCopy = {
   supportingExcerpt: "Supporting excerpt",
   effectiveLabel: "Effective",
   emergencyBannerTitle: "Emergency guidance notice",
+  emergencyContacts: "Emergency contacts",
+  emergencyContactSource: "Official emergency directory",
   liveSourceNoticeTitle: "Authorized live source required",
   insufficientEvidenceTitle: "Insufficient verified evidence",
   verbatimNotice: "Approved source excerpts in the original language",
@@ -212,6 +216,8 @@ const HI_COPY: UiCopy = {
   supportingExcerpt: "सहायक अंश",
   effectiveLabel: "प्रभावी तिथि",
   emergencyBannerTitle: "आपातकालीन सूचना",
+  emergencyContacts: "आपातकालीन संपर्क",
+  emergencyContactSource: "आधिकारिक आपातकालीन निर्देशिका",
   liveSourceNoticeTitle: "अधिकृत लाइव स्रोत आवश्यक",
   insufficientEvidenceTitle: "पर्याप्त प्रमाण उपलब्ध नहीं",
   verbatimNotice: "स्वीकृत दस्तावेज़ के अंश मूल भाषा में",
@@ -291,6 +297,8 @@ const HINGLISH_COPY: UiCopy = {
   supportingExcerpt: "Srot ka ansh",
   effectiveLabel: "Laagu tithi",
   emergencyBannerTitle: "Emergency soochna",
+  emergencyContacts: "Emergency numbers",
+  emergencyContactSource: "Official emergency numbers ki list",
   liveSourceNoticeTitle: "Adhikrit live source zaroori",
   insufficientEvidenceTitle: "Kaafi praman nahi mila",
   verbatimNotice: "Manzoor document ke ansh uski asli bhasha mein",

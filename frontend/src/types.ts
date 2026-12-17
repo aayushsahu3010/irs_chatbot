@@ -53,6 +53,8 @@ export interface ChatApiResponse {
   language: ResolvedLanguage;
   answer: string;
   sources: SourceCitation[];
+  emergency_contacts?: Array<{ number: string; label: string; source_url: string }>;
+  emergency_followup?: string;
   answer_mode?: "refined" | "validated_summary" | "verbatim" | "related_excerpts";
   topic?: ApiHazard | null;
   chart?: ChartPayload;

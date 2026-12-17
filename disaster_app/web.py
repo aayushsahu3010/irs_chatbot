@@ -22,6 +22,7 @@ from .answers import answer
 from .budget import ChatTimeout
 from .config import Settings
 from .language import ALIASES, LANGUAGES
+from .emergency import emergency_response
 from .storage import Store
 
 
@@ -410,28 +411,38 @@ def create_app(settings=None, store=None, provider=None):
                 or not isinstance(ids, list) or len(ids) > 3 or any(not isinstance(i, str) for i in ids)):
             abort(400)
         started = time.monotonic()
+        question = question.strip()
         identifier = body.get("conversation_id")
         if identifier is not None:
             if not isinstance(identifier, str) or request.headers.get("X-Disaster-Request") != "1":
                 abort(400)
             identifier = UUID(identifier)
+        selected_documents = list(dict.fromkeys(map(UUID, ids)))
+        out = emergency_response(question, mode)
+        if identifier is not None and out is None:
             saved = store.history(owner(), identifier)
             if saved is None:
                 abort(404)
             # User turns are context, never evidence. Keep an earlier topic for a short follow-up.
             turns = [row["question"] for row in saved[-3:]]
-            if turns and turns[-1] == question.strip():
+            if turns and turns[-1] == question:
                 turns.pop()
             previous = "\n".join(turns)[-1500:]
-        out = bounded_answer(question.strip(), mode, hazard, list(dict.fromkeys(map(UUID, ids))), previous,
-                             started=started)
+        if out is None:
+            out = bounded_answer(question, mode, hazard, selected_documents, previous, started=started)
         if any(not store.source(UUID(source["version_id"])) for source in out["sources"]):
             return {"status": "source_unavailable", "error": "A source changed. Please try again."}, 409
-        if identifier is not None and not store.save_message(owner(), identifier, question.strip(), out):
-            abort(404)
-        with store.pool.connection() as conn:
-            conn.execute("INSERT INTO query_metrics(language,status,latency_ms,hazard) VALUES (%s,%s,%s,%s)",
-                         (out["language"], out["status"], int((time.monotonic() - started) * 1000), hazard))
+        try:
+            if identifier is not None and not store.save_message(owner(), identifier, question, out):
+                if out["status"] != "emergency_guidance":
+                    abort(404)
+            with store.pool.connection() as conn:
+                conn.execute("INSERT INTO query_metrics(language,status,latency_ms,hazard) VALUES (%s,%s,%s,%s)",
+                             (out["language"], out["status"], int((time.monotonic() - started) * 1000), hazard))
+        except (DatabaseError, PoolTimeout):
+            if out["status"] != "emergency_guidance":
+                raise
+            logger.warning("Emergency response returned without persistence")
         return jsonify(out)
 
     @app.post("/api/feedback")

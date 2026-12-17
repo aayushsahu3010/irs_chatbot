@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getFollowUpSuggestions } from "../categories";
-import type { UiCopy } from "../i18n";
+import { getUiCopy, type UiCopy } from "../i18n";
 import type { ApiHazard, ChartPayload, ChatTurn, LanguageCode } from "../types";
 import { CitationCards } from "./CitationCards";
 import {
@@ -83,13 +83,21 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const response = turn.response;
   const answerText = response?.answer || "";
   const answerLang = response?.language || "en";
+  const emergencyCopy = getUiCopy(answerLang);
+  const emergencyContacts = response?.status === "emergency_guidance"
+    ? (response.emergency_contacts ?? []).filter((contact) => /^[0-9]{3,4}$/.test(contact.number))
+    : [];
+  const contactSources = [...new Set(emergencyContacts.map((contact) => contact.source_url))]
+    .filter((url) => typeof url === "string" && url.startsWith("https://"));
   const langAttr = answerLang === "hi" ? "hi" : answerLang === "hinglish" ? "hi-Latn" : "en";
   const sourceNumbers = new Set((response?.sources || []).map((s) => s.number));
 
   const handleCopy = async () => {
     if (!answerText) return;
     try {
-      await navigator.clipboard.writeText(answerText);
+      await navigator.clipboard.writeText(emergencyContacts.length
+        ? renderedAnswer.current?.innerText ?? answerText
+        : answerText);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -130,7 +138,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const statusBanner = (() => {
     if (!response) return null;
     if (response.status === "emergency_guidance") {
-      return { tone: "emergency", title: copy.emergencyBannerTitle };
+      return { tone: "emergency", title: emergencyCopy.emergencyBannerTitle };
     }
     if (response.status === "approved_live_source_required") {
       return { tone: "notice", title: copy.liveSourceNoticeTitle };
@@ -213,6 +221,24 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               >
                 {answerText}
               </ReactMarkdown>
+              {emergencyContacts.length > 0 && (
+                <section className="cg-emergency-contacts" aria-label={emergencyCopy.emergencyContacts}>
+                  <strong>{emergencyCopy.emergencyContacts}</strong>
+                  <ul>
+                    {emergencyContacts.map(({ number, label }) => (
+                      <li key={number}><a href={`tel:${number}`}>{number}</a> {label}</li>
+                    ))}
+                  </ul>
+                  {contactSources.map((url) => (
+                    <a className="cg-emergency-source" key={url} href={url} target="_blank" rel="noopener noreferrer">
+                      {emergencyCopy.emergencyContactSource}
+                    </a>
+                  ))}
+                </section>
+              )}
+              {response.status === "emergency_guidance" && response.emergency_followup && (
+                <p>{response.emergency_followup}</p>
+              )}
             </div>
 
             {response.chart && <AuthorizedChart chart={response.chart} />}

@@ -5,7 +5,8 @@ from collections import defaultdict
 from time import monotonic
 
 from .budget import chat_budget, remaining
-from .language import ALIASES, EMERGENCY, normalize, question_topics, resolve_followup, search_intent, variants
+from .emergency import emergency_response
+from .language import ALIASES, normalize, question_topics, resolve_followup, search_intent, variants
 from rackroom_integration.rackroom import GatewayError
 
 log = logging.getLogger(__name__)
@@ -20,11 +21,6 @@ UNKNOWN = {
     "en": "I could not verify an answer in the approved documents. Try naming the topic or document you want me to check.",
     "hi": "स्वीकृत दस्तावेज़ों में इस प्रश्न का उत्तर सत्यापित नहीं हो सका। विषय या दस्तावेज़ का नाम देकर दोबारा पूछें।",
     "hinglish": "Manzoor documents mein is sawal ka jawab verify nahi ho saka. Topic ya document ka naam dekar dobara poochhein.",
-}
-EMERGENCY_UNAVAILABLE = {
-    "en": "Live emergency guidance is unavailable in this service.",
-    "hi": "इस सेवा में तत्काल आपातकालीन मार्गदर्शन उपलब्ध नहीं है।",
-    "hinglish": "Is service mein turant emergency guidance uplabdh nahi hai.",
 }
 LIVE_OR_SENSITIVE = re.compile(
     r"\b(?:current alert|live warning|today.s warning|emergency number|helpline number|"
@@ -265,9 +261,9 @@ def answer(store, provider, question, preferred, hazard, document_ids, previous_
 def _answer(store, provider, question, preferred, hazard, document_ids, previous_question,
             include_pending, timings):
     resolved, lang = resolve_followup(question, previous_question, preferred)
-    if EMERGENCY.search(resolved):
-        text = store.settings.emergency_text or EMERGENCY_UNAVAILABLE[lang]
-        return {"status": "emergency_guidance", "language": lang, "answer": text, "sources": []}
+    emergency = emergency_response(question, preferred, previous_question)
+    if emergency:
+        return emergency
     if LIVE_TIME.search(question) and LIVE_EVENT.search(question):
         return {"status": "approved_live_source_required", "language": lang,
                 "answer": LIVE_SOURCE_REQUIRED[lang], "sources": []}

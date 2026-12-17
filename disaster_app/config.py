@@ -16,7 +16,6 @@ class Settings:
     storage: Path = Path("disaster-data")
     max_upload: int = 25 * 1024 * 1024
     ocr_command: str = ""
-    emergency_text: str = ""
     development: bool = False
     conversation_days: int = 7
     tokenizer_path: str = ""
@@ -136,7 +135,6 @@ class Settings:
             storage=Path(env.get("DISASTER_STORAGE", "disaster-data")).resolve(),
             max_upload=int(env.get("DISASTER_MAX_UPLOAD", str(25 * 1024 * 1024))),
             ocr_command=env.get("DISASTER_OCR_COMMAND", ""),
-            emergency_text=env.get("DISASTER_REVIEWED_EMERGENCY_TEXT", ""),
             development=development,
             conversation_days=days,
             tokenizer_path=env.get("DISASTER_TOKENIZER_PATH", ""),

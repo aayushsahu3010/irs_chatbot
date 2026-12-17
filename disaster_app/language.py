@@ -17,10 +17,6 @@ ROMAN_HINDI = {"kya", "kaise", "kitna", "kitne", "hai", "hain", "mein", "kab", "
 HAZARD_TERMS = (
     "flood", "drought", "heatwave", "coldwave", "thunderstorm", "lightning", "snakebite"
 )
-EMERGENCY = re.compile(
-    r"\b(?:help now|urgent rescue|trapped|unconscious|bacha[o]+|rescue now|snake bit me|saap ne kaata)\b"
-    r"|फँस|फंस|बचाओ|बेहोश|तुरंत मदद", re.IGNORECASE
-)
 FOLLOWUP = re.compile(
     r"\b(?:its|their|those|that|them|what about|isse|uske|iske|in hindi|in english|in hinglish)\b"
     r"|^(?:aur\b|और\s+)|इसके|उसके|इससे|उससे|हिंदी में|अंग्रेज़ी में", re.IGNORECASE
