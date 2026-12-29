@@ -91,48 +91,19 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     .filter((url) => typeof url === "string" && url.startsWith("https://"));
   const langAttr = answerLang === "hi" ? "hi" : answerLang === "hinglish" ? "hi-Latn" : "en";
   const sourceNumbers = new Set((response?.sources || []).map((s) => s.number));
+  const displayAnswer = answerText.replace(/\[(\d+)\](?!\s*\()/g, (marker, number: string) =>
+    sourceNumbers.has(Number(number)) ? "" : marker,
+  );
 
   const handleCopy = async () => {
-    if (!answerText) return;
+    if (!displayAnswer) return;
     try {
-      await navigator.clipboard.writeText(emergencyContacts.length
-        ? renderedAnswer.current?.innerText ?? answerText
-        : answerText);
+      await navigator.clipboard.writeText(renderedAnswer.current?.innerText ?? displayAnswer);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       // Clipboard blocked in restricted frame
     }
-  };
-
-  // Replace [1] style citation markers with interactive citation buttons in markdown paragraphs
-  const renderWithCitations = (children: React.ReactNode): React.ReactNode => {
-    return React.Children.map(children, (child) => {
-      if (typeof child !== "string" || sourceNumbers.size === 0) {
-        return child;
-      }
-      const parts = child.split(/(\[\d+\])/g);
-      return parts.map((part, idx) => {
-        const match = /^\[(\d+)\]$/.exec(part);
-        if (match) {
-          const num = Number(match[1]);
-          if (sourceNumbers.has(num)) {
-            return (
-              <button
-                key={`${idx}-${num}`}
-                type="button"
-                className="cg-inline-cite"
-                onClick={() => setHighlightedSource((prev) => (prev === num ? null : num))}
-                title={`${copy.sourcesLabel} [${num}]`}
-              >
-                {part}
-              </button>
-            );
-          }
-        }
-        return part;
-      });
-    });
   };
 
   const statusBanner = (() => {
@@ -205,8 +176,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
-                  p: ({ children }) => <p>{renderWithCitations(children)}</p>,
-                  li: ({ children }) => <li>{renderWithCitations(children)}</li>,
                   table: ({ children }) => (
                     <div className="cg-table-wrap">
                       <table>{children}</table>
@@ -219,7 +188,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                   ),
                 }}
               >
-                {answerText}
+                {displayAnswer}
               </ReactMarkdown>
               {emergencyContacts.length > 0 && (
                 <section className="cg-emergency-contacts" aria-label={emergencyCopy.emergencyContacts}>

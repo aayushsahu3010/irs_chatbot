@@ -44,6 +44,8 @@ export interface ChartPayload {
 export interface ChatApiResponse {
   status:
     | "answered"
+    | "conversational"
+    | "domain_redirect"
     | "insufficient_evidence"
     | "approved_live_source_required"
     | "emergency_guidance"

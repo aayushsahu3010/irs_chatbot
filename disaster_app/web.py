@@ -23,6 +23,7 @@ from .budget import ChatTimeout
 from .config import Settings
 from .language import ALIASES, LANGUAGES
 from .emergency import emergency_response
+from .conversation import direct_response
 from .storage import Store
 
 
@@ -428,6 +429,8 @@ def create_app(settings=None, store=None, provider=None):
             if turns and turns[-1] == question:
                 turns.pop()
             previous = "\n".join(turns)[-1500:]
+        if out is None:
+            out = emergency_response(question, mode, previous) or direct_response(question, mode)
         if out is None:
             out = bounded_answer(question, mode, hazard, selected_documents, previous, started=started)
         if any(not store.source(UUID(source["version_id"])) for source in out["sources"]):

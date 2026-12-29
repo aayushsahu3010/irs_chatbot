@@ -6,6 +6,7 @@ from time import monotonic
 
 from .budget import chat_budget, remaining
 from .emergency import emergency_response
+from .conversation import INJECTION, direct_response
 from .language import ALIASES, normalize, question_topics, resolve_followup, search_intent, variants
 from rackroom_integration.rackroom import GatewayError
 
@@ -260,10 +261,14 @@ def answer(store, provider, question, preferred, hazard, document_ids, previous_
 
 def _answer(store, provider, question, preferred, hazard, document_ids, previous_question,
             include_pending, timings):
-    resolved, lang = resolve_followup(question, previous_question, preferred)
+    safe_history = "\n".join(turn for turn in previous_question.splitlines() if not INJECTION.search(turn))
+    resolved, lang = resolve_followup(question, safe_history, preferred)
     emergency = emergency_response(question, preferred, previous_question)
     if emergency:
         return emergency
+    direct = direct_response(question, preferred)
+    if direct is not None:
+        return direct
     if LIVE_TIME.search(question) and LIVE_EVENT.search(question):
         return {"status": "approved_live_source_required", "language": lang,
                 "answer": LIVE_SOURCE_REQUIRED[lang], "sources": []}
@@ -302,6 +307,8 @@ def _answer(store, provider, question, preferred, hazard, document_ids, previous
             else:
                 rankings.extend(store.candidates(query, vector, hazard, scope))
         ranked = fuse(rankings, limit=20 if rerank_enabled else shortlist_size)
+        ranked = [row for row in ranked
+                  if not INJECTION.search(row["original_text"]) and not INJECTION.search(row["title"])]
         if not ranked:
             return abstain(lang)
         candidate_groups.append(ranked)
