@@ -364,6 +364,7 @@ body,
 .cg-suggestion-btn {
   text-align: left;
   width: 100%;
+  min-width: 0;
   padding: 9px 12px;
   border-radius: 10px;
   border: 1px solid var(--cg-border);
@@ -372,6 +373,7 @@ body,
   font-family: inherit;
   font-size: 13px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: border-color 140ms ease, background-color 140ms ease;
 }

@@ -25,10 +25,12 @@ export const DISASTER_CATEGORIES: CategoryDefinition[] = [
       hi: [
         "बाढ़ से बचाव और तैयारी के लिए स्वीकृत दस्तावेज़ क्या कहते हैं?",
         "बाढ़ के दौरान परिवारों को क्या सुरक्षा सावधानियाँ बरतनी चाहिए?",
+        "अगर बाढ़ का पानी घर में आ जाए तो क्या करें?",
       ],
       hinglish: [
         "Baadh se bachav aur taiyari ke liye manzoor documents kya kehte hain?",
         "Baadh ke dauran parivaron ko kya suraksha savdhaniyan rakhni chahiye?",
+        "Agar baadh ka paani ghar mein aa jaye to kya karein?",
       ],
     },
   },
@@ -71,10 +73,12 @@ export const DISASTER_CATEGORIES: CategoryDefinition[] = [
       hi: [
         "लू से बचाव के लिए स्वीकृत दस्तावेज़ क्या कहते हैं?",
         "तेज़ गर्मी और लू के दौरान बाहरी कामगारों के लिए क्या निर्देश हैं?",
+        "गर्मी में बच्चों और बुज़ुर्गों को कैसे सुरक्षित रखें?",
       ],
       hinglish: [
         "Loo se bachav ke liye manzoor documents mein kya guidance hai?",
         "Tez garmi mein bahar kaam karne walon ke liye kya suraksha upay hain?",
+        "Garmi mein bachchon aur buzurgon ko kaise surakshit rakhein?",
       ],
     },
   },
@@ -142,11 +146,13 @@ export const DISASTER_CATEGORIES: CategoryDefinition[] = [
         "वज्रपात और आकाशीय बिजली से बचाव के लिए क्या दिशानिर्देश हैं?",
         "बिजली चमकने पर खुले में किन स्थानों से दूर रहना चाहिए?",
         "वज्रपात के दौरान घर के अंदर क्या सावधानियाँ बरतनी चाहिए?",
+        "अगर बिजली गिरने से कोई घायल हो जाए तो क्या करें?",
       ],
       hinglish: [
         "Bijli girne par documents mein kya guidance hai?",
         "Vajrapat se bachne ke liye khule maidan mein kya savdhani rakhein?",
         "Bijli girne ke dauran ghar ke andar kya savdhani rakhein?",
+        "Agar bijli girne se koi ghayal ho jaye to kya karein?",
       ],
     },
   },
@@ -227,6 +233,9 @@ export const DEFAULT_SUGGESTIONS: Record<LanguageCode, Array<{ text: string; haz
     { text: "लू से बचाव के लिए स्वीकृत दस्तावेज़ क्या कहते हैं?", hazard: "heat-wave" },
     { text: "Bijli girne par documents mein kya guidance hai?", hazard: "lightning" },
     { text: "What safety measures are advised during a cold wave?", hazard: "cold-wave" },
+    { text: "बाढ़ का पानी घर में आ जाए तो क्या करें?", hazard: "flood" },
+    { text: "Garmi mein bachchon aur buzurgon ko kaise surakshit rakhein?", hazard: "heat-wave" },
+    { text: "Agar bijli girne se koi ghayal ho jaye to kya karein?", hazard: "lightning" },
   ],
   en: [
     { text: "What do the approved flood preparedness documents say?", hazard: "flood" },

@@ -36,9 +36,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         text,
         hazard: activeCat.apiHazard,
       }))
-    : (configuredSuggestions ?? DEFAULT_SUGGESTIONS[language])
+    : [...(configuredSuggestions ?? []), ...DEFAULT_SUGGESTIONS[language]]
+        .filter((item, index, items) => items.findIndex((candidate) => candidate.text === item.text) === index)
         .filter((item) => item.hazard === null || topics.some((topic) => topic.apiHazard === item.hazard))
-        .slice(0, 3);
+        .slice(0, language === "auto" ? 6 : 4);
 
   return (
     <section className="cg-welcome" aria-label={copy.welcomeHeading}>
