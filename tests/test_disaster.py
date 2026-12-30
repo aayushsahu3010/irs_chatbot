@@ -397,6 +397,27 @@ class ConversationTests(unittest.TestCase):
                 self.assertIsNone(direct_response(question, "auto"))
 
 
+class EmergencyFixtureTests(unittest.TestCase):
+    def test_utf8_emergency_and_non_emergency_cases(self):
+        import json
+        from pathlib import Path
+        from disaster_app.emergency import emergency_response
+
+        fixtures = json.loads(Path(__file__).with_name("fixtures").joinpath(
+            "emergency_messages.json").read_text(encoding="utf-8"))
+        for case in fixtures:
+            with self.subTest(case=case["id"], text=case["text"]):
+                response = emergency_response(case["text"], case["lang"])
+                self.assertEqual(bool(response), case["emergency"])
+                if response:
+                    self.assertEqual(response["status"], "emergency_guidance")
+                    self.assertTrue(response["emergency_contacts"])
+                    if case["lang"] == "hi":
+                        self.assertEqual(response["language"], "hi")
+                    elif case["lang"] == "hinglish":
+                        self.assertEqual(response["language"], "hinglish")
+
+
 class WebTests(unittest.TestCase):
     def test_direct_emergency_contact_response_survives_history_database_error(self):
         from psycopg import OperationalError

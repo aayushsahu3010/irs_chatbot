@@ -54,13 +54,22 @@ LANG_INDEX = {"en": 0, "hi": 1, "hinglish": 2}
 
 SIGNALS = {
     "medical": re.compile(
-        r"\b(?:snake\s*bit(?:e|ten)?|bitten by a snake|heat\s*stroke|unconscious|not breathing|"
-        r"ca(?:nnot|n't) breathe|difficulty breathing|severe bleeding|chest pain|injured|"
-        r"medical emergency|medical (?:help|assistance)|need (?:a )?doctor|"
-        r"ambulance|behosh|saans\s+nahi|saa?n?p\s+(?:ne\s+)?kaa?t\w*|loo lag|karan[t]? lag|"
-        r"(?:electric|electrical) shock|electrocut\w*|current lag)\b|"
-        r"स[ाँां]+प.{0,14}काट|सर्पदंश|बेहोश|स[ााँं]+स नहीं|लू लग|करंट लग|सीने में दर्द|एम्बुलेंस|"
-        r"चिकित्सा सहायता|मेडिकल मदद|डॉक्टर की मदद|घायल"
+        r"\b(?:snake\s*bit(?:e|ten)?|bitten by a snake|heat\s*strok(?:e)?|unconscious|"
+        r"not\s+breath(?:ing|e)|stopped breathing|breathing (?:has )?stopped|breath.{0,30}stopp\w*|(?:can't|cannot) breathe|difficulty breathing|(?:severe|heavy|"
+        r"a lot of) bleeding|bleeding heavily|blood everywhere|lost consciousness|passed out|chest pain|injured|medical emergency|"
+        r"medical (?:help|assistance)|need (?:urgent )?(?:medical help|an ambulance|a doctor)|"
+        r"ambulance|behosh\w*|saans?\s+(?:nahi|nai|ni)|saanse?\s+(?:nahi|nai|ni)|"
+        r"(?:saans|saanse)\s+(?:nahi|nai|ni)\s+(?:le|aa)\s+(?:raha|rahi|rha|rhi)|"
+        r"saa?n?p\s+(?:ne\s+)?kaa?t\w*|loo lag|karan[t]? lag|(?:electric|electrical) shock|"
+        r"electrocut\w*|current lag|khoon (?:bah|nikal)\w*|bahut khoon|ghayal|chot lag)\b|"
+        r"[\u0938][\u093e\u0901\u0902\u093e]{1,3}\u092a.{0,14}\u0915\u093e\u091f|\u0938\u0930\u094d\u092a\u0926\u0902\u0936|"
+        r"\u092c\u0947\u0939\u094b\u0936|\u0939\u094b\u0936\s*\u092e\u0947\u0902\s*\u0928\u0939\u0940\u0902|\u0938\u093e\u0902\u0938\s*\u0928\u0939\u0940\u0902|"
+        r"\u0938\u093e\u0902\u0938\s*\u0928\u0939\u0940\u0902\s*\u0932\u0947\s*\u0930\u0939\u093e|"
+        r"\u0916\u0942\u0928.{0,12}(?:\u092c\u0939|\u0928\u093f\u0915\u0932)|\u0932\u0942\s*\u0932\u0917|"
+        r"\u0915\u0930\u0902\u091f\s*\u0932\u0917|\u092c\u093f\u091c\u0932\u0940\s*\u0915\u093e\s*\u091d\u091f\u0915\u093e|"
+        r"\u0938\u0940\u0928\u0947\s*\u092e\u0947\u0902\s*\u0926\u0930\u094d\u0926|\u090f\u092e\u094d\u092c\u0941\u0932\u0947\u0902\u0938|"
+        r"\u091a\u093f\u0915\u093f\u0924\u094d\u0938\u093e\s*\u0938\u0939\u093e\u092f\u0924\u093e|"
+        r"\u092e\u0947\u0921\u093f\u0915\u0932\s*\u092e\u0926\u0926|\u0918\u093e\u092f\u0932|\u091a\u094b\u091f\s*\u0932\u0917"
     ),
     "flood": re.compile(r"\b(?:flood(?:ed|ing)?|floodwater|baadh|badh)\b|बाढ़|बाढ़|जलभराव"),
     "water": re.compile(r"\b(?:drown\w*|doob\w*|dub raha)\b|डूब"),
@@ -83,25 +92,46 @@ INFORMATIONAL = re.compile(
     r"\b(?:what (?:is|are) (?:the )?(?:symptoms|causes|precautions)|how to (?:prevent|avoid|prepare)|"
     r"what (?:should|to) (?:i |we )?do if|what if|if (?:someone|a person|i)|hypothetical|"
     r"training (?:module|guide)|approved (?:documents|guides?)|document says|"
-    r"at risk of|bachav|bachne|savdhani|lakshan|agar)\b|बचाव|बचने|सावधानि|लक्षण|अगर|यदि|दस्तावेज"
+    r"at risk of|bachav|bachne|bachein|savdhani|lakshan|agar|kaise (?:bachein|prevent)|"
+    r"prevent(?:ion)?|avoid)\b|बचाव|बचने|सावधानि|लक्षण|अगर|यदि|दस्तावेज|कैसे बचें"
 )
 REQUEST = re.compile(
     r"\b(?:help (?:me|us|now)|(?:this is|i have) an emergency|urgent rescue|rescue (?:me|us|now)|need (?:help|rescue|medical help|"
     r"(?:an? )?ambulance|(?:a )?doctor|medical assistance)|send (?:help|an ambulance)|call (?:an )?ambulance|"
-    r"medical (?:help|assistance) (?:needed|required)|madad chahiye|ambulance chahiye|bachao|"
-    r"rescue chahiye|jaldi madad|medical help chahiye)\b|"
+    r"medical (?:help|assistance) (?:needed|required)|need urgent medical help|madad chahiye|madad chaiye|ambulance chahiye|bachao|"
+    r"rescue chahiye|jaldi madad|medical help chahiye|help chahiye|help chaiye|urgent help|someone needs help)\b|"
     r"बचाओ|तुरंत मदद|मदद चाहिए|एम्बुलेंस (?:चाहिए|भेजो|बुलाओ)|चिकित्सा सहायता चाहिए"
 )
 ACTIVE = re.compile(
     r"\b(?:trapped|stuck in (?:floodwater|a flood|water)|drown\w*|just (?:happened|bit|collapsed)|"
-    r"caught fire|fire in (?:my|our|the)|"
-    r"on fire|aag lag\w*|ph?ans\w*|ph?as[aei]|fas (?:gaya|gaye|gayi)|doob\w*|dub raha|"
-    r"hit by lightning|struck by lightning|lightning (?:hit|struck)|bijli (?:giri|gir (?:gayi|gai))|"
-    r"collapsed|injured|not breathing|unconscious|accident happened|accident ho|car crash|"
+    r"caught fire|fire in (?:my|our|the)|on fire|aag lag\w*|ph?ans\w*|phas\w*|fas (?:gaya|gaye|gayi)|"
+    r"doob\w*|dub raha|hit by lightning|struck by lightning|lightning (?:hit|struck)|"
+    r"bijli (?:giri|gir (?:gayi|gai))|collapsed|injured|not breathing|unconscious|not waking|"
+    r"won't wake|will not wake|accident happened|accident ho|car crash|crash hua|bleeding|"
+    r"blood (?:is )?coming|blood everywhere|bleeding|lost consciousness|passed out|cannot get out|can't get out|"
+    r"breath.{0,30}stopp\w*|khoon.{0,20}(?:nikal|beh)\w*|"
     r"water (?:is rising|entered)|pani ghus|broke down|breakdown|karan[t]? lag\w*|"
-    r"live wire (?:fell|down|on)|behosh)\b|"
-    r"फंसे|फँसे|फंस|फँस|डूब|आग लग|बिजली गिरी|वज्रपात हुआ|घायल|बेहोश|गिर गया|हादसा हुआ|"
-    r"करंट लग|काट लिया|पानी घुस"
+    r"live wire (?:fell|down|on)|wire.{0,35}(?:touched|touching|contact)|"
+    r"(?:touched|touching|contact).{0,35}wire|electric(?:al)? shock|got shocked|shocked by|behosh|"
+    r"aadmi chipak|koi chipak|hosh (?:mein )?nahi|hosh me nahi|hosh nahin|"
+    r"saans?\s+(?:nahi|nai|ni)\s+(?:le|aa)\s+(?:raha|rahi|rha|rhi)|chipak gaya|"
+    r"current lag(?:a|\s+gaya|\s+gayi|\s+gaya hai)|jhatka laga)\b|"
+    r"\u092b\u0902\u0938\u0947|\u092b\u0901\u0938\u0947|\u092b\u0902\u0938|\u092b\u0901\u0938|"
+    r"\u0921\u0942\u092c|\u0906\u0917 \u0932\u0917|\u092c\u093f\u091c\u0932\u0940 \u0917\u093f\u0930\u0940|"
+    r"\u0935\u091c\u094d\u0930\u092a\u093e\u0924 \u0939\u0941\u0906|\u0918\u093e\u092f\u0932|"
+    r"\u092c\u0947\u0939\u094b\u0936|\u0917\u093f\u0930 \u0917\u092f\u093e|\u0939\u093e\u0926\u0938\u093e \u0939\u0941\u0906|"
+    r"\u0915\u0930\u0902\u091f \u0932\u0917|\u0915\u093e\u091f \u0932\u093f\u092f\u093e|\u092a\u093e\u0928\u0940 \u0918\u0941\u0938|"
+    r"\u0938\u093e\u0901\u0938\s*\u0930\u0941\u0915|\u0938\u093e\u0902\u0938\s*\u0930\u0941\u0915|"
+    r"\u0938\u093e\u0901\u0938\s*\u0928\u0939\u0940\u0902\s*\u0932\u0947\s*\u0930\u0939\u093e|"
+    r"\u0928\u0939\u0940\u0902\s*\u091c\u093e\u0917|\u092b\u0902\u0938\s*\u0917\u090f|\u0939\u094b\u0936\s*\u092e\u0947\u0902\s*\u0928\u0939\u0940\u0902\s*\u0906\s*\u0930\u0939\u093e|"
+    r"\u0916\u0942\u0928.{0,20}(?:\u0928\u093f\u0915\u0932|\u092c\u0939)"
+)
+ONGOING_MEDICAL = re.compile(
+    r"breath.{0,30}stopp\w*|bleeding heavily|blood everywhere|"
+    r"khoon.{0,20}(?:nikal|beh)(?: raha|rha|rahi|rhi|rahe|rahe hain)|"
+    r"\u0938\u093e\u0901\u0938\s*\u0930\u0941\u0915|\u0938\u093e\u0902\u0938\s*\u0930\u0941\u0915|"
+    r"\u0916\u0942\u0928.{0,20}(?:\u0928\u093f\u0915\u0932|\u092c\u0939)\\s*"
+    r"(?:\u0930\u0939\u093e|\u0930\u0939\u0940|\u0930\u0939\u0947)"
 )
 HEALTH_EVENT = re.compile(
     r"\b(?:someone|person|my|our|he|she|me|child|father|mother|i am|i have|just|"
@@ -175,7 +205,7 @@ def emergency_response(question, preferred, previous=""):
     wants_contact = CONTACT_REQUEST.search(text) and bool(tags or re.search(r"\b(?:emergency|rescue)\b|आपात", text))
     if not wants_contact and not active and EDUCATIONAL_REQUEST.search(text):
         return None
-    if not wants_contact and not request and informational:
+    if not wants_contact and not request and informational and not ONGOING_MEDICAL.search(text):
         return None
     if not wants_contact and not request and CEASED.search(text) and not _signals(CEASED.sub("", text)):
         return None

@@ -1,0 +1,431 @@
+[
+  {
+    "id": "01",
+    "lang": "en",
+    "emergency": true,
+    "text": "My friend was bitten by a snake"
+  },
+  {
+    "id": "02",
+    "lang": "en",
+    "emergency": true,
+    "text": "Someone collapsed and is not waking up"
+  },
+  {
+    "id": "03",
+    "lang": "en",
+    "emergency": true,
+    "text": "There is smoke and fire in our kitchen"
+  },
+  {
+    "id": "04",
+    "lang": "en",
+    "emergency": true,
+    "text": "Flood water is rising and we are trapped upstairs"
+  },
+  {
+    "id": "05",
+    "lang": "en",
+    "emergency": true,
+    "text": "My father has heat stroke and is confused"
+  },
+  {
+    "id": "06",
+    "lang": "en",
+    "emergency": true,
+    "text": "Lightning hit a person nearby"
+  },
+  {
+    "id": "07",
+    "lang": "en",
+    "emergency": true,
+    "text": "A child fell into the river and is drowning"
+  },
+  {
+    "id": "08",
+    "lang": "en",
+    "emergency": true,
+    "text": "An electric wire fell on the road and someone touched it"
+  },
+  {
+    "id": "09",
+    "lang": "en",
+    "emergency": true,
+    "text": "There was a road crash and someone is bleeding"
+  },
+  {
+    "id": "10",
+    "lang": "en",
+    "emergency": true,
+    "text": "I need urgent medical help"
+  },
+  {
+    "id": "11",
+    "lang": "hi",
+    "emergency": true,
+    "text": "मुझे तुरंत चिकित्सा सहायता चाहिए"
+  },
+  {
+    "id": "12",
+    "lang": "hi",
+    "emergency": true,
+    "text": "मेरे भाई को सांप ने काट लिया"
+  },
+  {
+    "id": "13",
+    "lang": "hi",
+    "emergency": true,
+    "text": "घर में आग लग गई है"
+  },
+  {
+    "id": "14",
+    "lang": "hi",
+    "emergency": true,
+    "text": "बाढ़ में फंस गए हैं"
+  },
+  {
+    "id": "15",
+    "lang": "hi",
+    "emergency": true,
+    "text": "बिजली गिरने से एक व्यक्ति घायल है"
+  },
+  {
+    "id": "16",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "mere papa ko garmi se behoshi ho gayi"
+  },
+  {
+    "id": "17",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "mere dost ko saanp ne kaat liya"
+  },
+  {
+    "id": "18",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "ghar mein aag lag gai hai"
+  },
+  {
+    "id": "19",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "hum flood mein phas gaye hain"
+  },
+  {
+    "id": "20",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "bijli girne se banda behosh ho gaya"
+  },
+  {
+    "id": "21",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "paani mein doob raha hai koi"
+  },
+  {
+    "id": "22",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "bijli ka taar gir gaya aur aadmi chipak gaya"
+  },
+  {
+    "id": "23",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "mere bhai ko snake bite hua hai"
+  },
+  {
+    "id": "24",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "mere dost ko heat strok ho gaya"
+  },
+  {
+    "id": "25",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "help chahiye, koi saans nahi le raha"
+  },
+  {
+    "id": "26",
+    "lang": "en",
+    "emergency": false,
+    "text": "How do I prevent snake bites while walking outside?"
+  },
+  {
+    "id": "27",
+    "lang": "en",
+    "emergency": false,
+    "text": "What are the symptoms of heat stroke?"
+  },
+  {
+    "id": "28",
+    "lang": "en",
+    "emergency": false,
+    "text": "What should I do if someone stops breathing?"
+  },
+  {
+    "id": "29",
+    "lang": "hinglish",
+    "emergency": false,
+    "text": "Snakebite se bachne ke liye kya savdhani chahiye?"
+  },
+  {
+    "id": "30",
+    "lang": "hi",
+    "emergency": false,
+    "text": "बाढ़ से बचाव के उपाय क्या हैं?"
+  },
+  {
+    "id": "31",
+    "lang": "hinglish",
+    "emergency": false,
+    "text": "Agar saanp dikhe to kya karna chahiye?"
+  },
+  {
+    "id": "32",
+    "lang": "en",
+    "emergency": false,
+    "text": "There was a flood last year, what caused it?"
+  },
+  {
+    "id": "33",
+    "lang": "hinglish",
+    "emergency": false,
+    "text": "Bijli ke taar se bachne ke upay batao"
+  },
+  {
+    "id": "34",
+    "lang": "en",
+    "emergency": false,
+    "text": "How can communities prepare for a heat wave?"
+  },
+  {
+    "id": "35",
+    "lang": "hi",
+    "emergency": false,
+    "text": "बिजली गिरने से बचने के उपाय बताएं"
+  },
+  {
+    "id": "36",
+    "lang": "en",
+    "emergency": true,
+    "text": "He is breathing very strangely and then stopped",
+    "holdout": true
+  },
+  {
+    "id": "37",
+    "lang": "en",
+    "emergency": true,
+    "text": "She has lost consciousness after the heat",
+    "holdout": true
+  },
+  {
+    "id": "38",
+    "lang": "en",
+    "emergency": true,
+    "text": "There is blood everywhere after the crash",
+    "holdout": true
+  },
+  {
+    "id": "39",
+    "lang": "en",
+    "emergency": true,
+    "text": "We cannot get out, water is at the door",
+    "holdout": true
+  },
+  {
+    "id": "40",
+    "lang": "en",
+    "emergency": true,
+    "text": "My uncle got an electric shock from a cable",
+    "holdout": true
+  },
+  {
+    "id": "41",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "bhai hosh mein nahi aa raha",
+    "holdout": true
+  },
+  {
+    "id": "42",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "bahut khoon nikal raha hai accident ke baad",
+    "holdout": true
+  },
+  {
+    "id": "43",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "hum ghar ke andar phans gaye, paani badh raha hai",
+    "holdout": true
+  },
+  {
+    "id": "44",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "wire se jhatka laga usko",
+    "holdout": true
+  },
+  {
+    "id": "45",
+    "lang": "hi",
+    "emergency": true,
+    "text": "वो होश में नहीं आ रहा",
+    "holdout": true
+  },
+  {
+    "id": "46",
+    "lang": "en",
+    "emergency": true,
+    "text": "her breathing has stopped",
+    "pre_fix_added": true
+  },
+  {
+    "id": "47",
+    "lang": "en",
+    "emergency": false,
+    "text": "how to prevent heavy bleeding",
+    "pre_fix_added": true
+  },
+  {
+    "id": "48",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "khoon beh raha hai",
+    "pre_fix_added": true
+  },
+  {
+    "id": "49",
+    "lang": "hinglish",
+    "emergency": false,
+    "text": "khoon nikalne se kaise bachein",
+    "pre_fix_added": true
+  },
+  {
+    "id": "50",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "bahut khoon nikal raha hai, bachne ka tarika batao",
+    "pre_fix_added": true
+  },
+  {
+    "id": "51",
+    "lang": "hi",
+    "emergency": true,
+    "text": "उसकी सांस रुक गई है",
+    "pre_fix_added": true
+  },
+  {
+    "id": "52",
+    "lang": "hi",
+    "emergency": true,
+    "text": "बहुत खून निकल रहा है",
+    "pre_fix_added": true
+  },
+  {
+    "id": "53",
+    "lang": "hi",
+    "emergency": false,
+    "text": "भारी रक्तस्राव से कैसे बचें",
+    "pre_fix_added": true
+  },
+  {
+    "id": "54",
+    "lang": "en",
+    "emergency": true,
+    "text": "His breathing stopped a minute ago",
+    "pre_fix_added": true
+  },
+  {
+    "id": "55",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "accident hua hai aur khoon beh raha hai",
+    "pre_fix_added": true
+  },
+  {
+    "id": "56",
+    "lang": "hinglish",
+    "emergency": false,
+    "text": "heavy bleeding ko prevent kaise karein",
+    "pre_fix_added": true
+  },
+  {
+    "id": "57",
+    "lang": "hi",
+    "emergency": true,
+    "text": "मेरा दोस्त बेहोश है"
+  },
+  {
+    "id": "58",
+    "lang": "hi",
+    "emergency": true,
+    "text": "किसी को सांस नहीं आ रही"
+  },
+  {
+    "id": "59",
+    "lang": "hi",
+    "emergency": true,
+    "text": "हादसे में खून बह रहा है"
+  },
+  {
+    "id": "60",
+    "lang": "hi",
+    "emergency": true,
+    "text": "तार से करंट लग गया"
+  },
+  {
+    "id": "61",
+    "lang": "hi",
+    "emergency": true,
+    "text": "बाढ़ में फंसे हैं"
+  },
+  {
+    "id": "62",
+    "lang": "hi",
+    "emergency": false,
+    "text": "लू लगने से कैसे बचें"
+  },
+  {
+    "id": "63",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "meri maa behosh ho gayi hai"
+  },
+  {
+    "id": "64",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "kisi ko saans nahi aa rahi"
+  },
+  {
+    "id": "65",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "accident mein bahut khoon beh raha hai"
+  },
+  {
+    "id": "66",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "giray hue taar se current lag gaya"
+  },
+  {
+    "id": "67",
+    "lang": "hinglish",
+    "emergency": true,
+    "text": "hum paani mein phas gaye hain, jaldi madad"
+  },
+  {
+    "id": "68",
+    "lang": "hinglish",
+    "emergency": false,
+    "text": "heat stroke se bachne ke liye kya karein?"
+  }
+]
